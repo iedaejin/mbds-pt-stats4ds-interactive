@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 1 · Data, variability and EDA · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 1 · Data, variability and exploratory data analysis</h1>
+<nav aria-label="On this page"><a href="#kpi">One wrong value</a><a href="#cor">Correlation</a></nav>
+</header>
+
+<section id="kpi" aria-labelledby="kpi-h">
+<h2 id="kpi-h">1. How one wrong value changes a KPI</h2>
+<p class="prompt">Before you change anything: which will move more if you remove the 9,999 order, the mean or the median?</p>
+<div class="controls" id="kpi-form">
+<label style="flex:1 1 100%"><span>Order values (EUR), separated by commas. Write <code>NA</code> for a missing value.</span>
+<textarea id="kpi-data">42, 55, 38, 61, 47, 50, 44, 58, 9999, NA</textarea></label>
+<label class="check"><input type="checkbox" id="kpi-cut"> Remove orders above</label>
+<label>Limit (EUR)<input type="number" id="kpi-limit" value="1000" min="0" step="1"></label>
+</div>
+<output id="kpi-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Statistic</th><th scope="col" class="value">Value</th></tr></thead><tbody id="kpi-table"></tbody></table>
+<div id="kpi-plot"></div>
+<p class="source">Same numbers as the Session 1 slide "How Data Problems Change a KPI". Quartiles use the same rule as jamovi and Excel (QUARTILE.INC).</p>
+</section>
+
+<section id="cor" aria-labelledby="cor-h">
+<h2 id="cor-h">2. Correlation: strength, sign and one outlier</h2>
+<p class="prompt">Set a strength, look at the cloud of points, then add one outlier. How much does <i>r</i> change?</p>
+<div class="controls" id="cor-form">
+<label>True correlation <span id="cor-rho-v"></span><input type="range" id="cor-rho" min="-1" max="1" step="0.05" value="0.6"></label>
+<label>Customers (n)<input type="number" id="cor-n" value="60" min="5" max="500" step="1"></label>
+<label class="check"><input type="checkbox" id="cor-out"> Add one outlier</label>
+<button type="button" id="cor-new" class="secondary">New sample</button>
+</div>
+<output id="cor-res" aria-live="polite"></output>
+<div id="cor-plot"></div>
+<p class="source">Simulated data: website visits per month (x) and spending per month (y). Correlation measures a linear relation; it does not prove causation.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+/* 1. KPI with wrong and missing values */
+S.bind("kpi-form", () => {
+  const raw = S.$("kpi-data").value.split(/[,;\s]+/).filter(t => t !== "");
+  const missing = raw.filter(t => /^na$/i.test(t) || isNaN(Number(t))).length;
+  let x = raw.filter(t => !(/^na$/i.test(t)) && !isNaN(Number(t))).map(Number);
+  const limitOn = S.$("kpi-cut").checked, limit = S.num("kpi-limit");
+  let removed = 0;
+  if (limitOn && Number.isFinite(limit)) { const before = x.length; x = x.filter(v => v <= limit); removed = before - x.length; }
+  if (x.length < 2) { S.$("kpi-out").textContent = "Enter at least two numbers."; S.rows("kpi-table", []); S.$("kpi-plot").replaceChildren(); return; }
+  const q1 = S.quantile(x, 0.25), q3 = S.quantile(x, 0.75);
+  S.$("kpi-out").textContent = `Mean ${S.fmt(S.mean(x), 1)} EUR, median ${S.fmt(S.median(x), 1)} EUR.` + (removed ? ` ${removed} order(s) removed.` : "");
+  S.rows("kpi-table", [
+    ["Values used (n)", S.int(x.length)], ["Missing (NA)", S.int(missing)], ["Removed by the limit", S.int(removed)],
+    ["Mean (EUR)", S.fmt(S.mean(x), 1)], ["Median (EUR)", S.fmt(S.median(x), 1)],
+    ["Standard deviation (EUR)", S.fmt(S.sd(x), 1)], ["IQR (EUR)", S.fmt(q3 - q1, 1)],
+    ["Min / Max (EUR)", `${S.fmt(Math.min(...x), 0)} / ${S.fmt(Math.max(...x), 0)}`]]);
+  const lo = Math.min(...x), hi = Math.max(...x), pad = (hi - lo) * 0.05 || 1;
+  const svg = S.svg(S.$("kpi-plot"), 640, 150, "Dot plot of order values with mean and median");
+  const f = S.frame(svg, { xmin: lo - pad, xmax: hi + pad, ymin: 0, ymax: 1, xlabel: "Order value (EUR)" });
+  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v), cy: f.Y(0.35 + 0.08 * (i % 3)), r: 6, class: "pt" }));
+  const m = S.mean(x), md = S.median(x);
+  S.add(svg, "line", { x1: f.X(m), x2: f.X(m), y1: f.Y(0), y2: f.Y(0.95), class: "fit2" });
+  S.add(svg, "text", { x: f.X(m) + 5, y: f.Y(0.85), class: "lab" }, "mean");
+  S.add(svg, "line", { x1: f.X(md), x2: f.X(md), y1: f.Y(0), y2: f.Y(0.95), class: "fit" });
+  S.add(svg, "text", { x: f.X(md) + 5, y: f.Y(0.7), class: "lab" }, "median");
+});
+
+/* 2. Correlation */
+let corSeed = 11;
+S.$("cor-new").addEventListener("click", () => { corSeed++; drawCor(); });
+function drawCor() {
+  const rho = S.num("cor-rho"); S.$("cor-rho-v").textContent = rho.toFixed(2);
+  if (!S.valid(["cor-n"])) { S.$("cor-res").textContent = "Enter n between 5 and 500."; return; }
+  const n = S.num("cor-n"), g = S.rng(corSeed), x = [], y = [];
+  for (let i = 0; i < n; i++) { const z1 = g.norm(), z2 = g.norm(); x.push(8 + 3 * z1); y.push(60 + 20 * (rho * z1 + Math.sqrt(1 - rho * rho) * z2)); }
+  const r0 = S.cor(x, y);
+  if (S.$("cor-out").checked) { x.push(25); y.push(rho >= 0 ? 0 : 160); }
+  const r = S.cor(x, y);
+  S.$("cor-res").textContent = S.$("cor-out").checked ? `r = ${r.toFixed(2)} with the outlier (r = ${r0.toFixed(2)} without it).` : `Sample correlation r = ${r.toFixed(2)}.`;
+  const svg = S.svg(S.$("cor-plot"), 640, 300, "Scatter plot of visits and spending");
+  const f = S.frame(svg, { xmin: Math.min(0, ...x), xmax: Math.max(...x) + 1, ymin: Math.min(0, ...y), ymax: Math.max(...y) + 5, xlabel: "Visits per month", ylabel: "Spending (EUR)" });
+  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v), cy: f.Y(y[i]), r: 4.5, class: (S.$("cor-out").checked && i === x.length - 1) ? "pt alt" : "pt" }));
+}
+S.bind("cor-form", drawCor);
+</script>
+</body>
+</html>

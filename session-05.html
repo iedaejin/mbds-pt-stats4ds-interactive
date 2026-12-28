@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 5 · Confidence intervals · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 5 · Statistical estimation and confidence intervals</h1>
+<nav aria-label="On this page"><a href="#ci">CI calculator</a><a href="#cover">What 95% means</a><a href="#me">Sample size</a></nav>
+</header>
+
+<section id="ci" aria-labelledby="ci-h">
+<h2 id="ci-h">1. Customer satisfaction: confidence intervals</h2>
+<p class="prompt">312 of 400 customers are satisfied. Is the 75% target clearly met? Change the confidence level and the sample size.</p>
+<div class="controls" id="ci-form">
+<label>Satisfied customers x<input type="number" id="cx" value="312" min="0" step="1"></label>
+<label>Customers surveyed n<input type="number" id="cn" value="400" min="2" step="1"></label>
+<label>Target share<input type="number" id="ct" value="0.75" min="0" max="1" step="0.01"></label>
+<label>Mean rating<input type="number" id="cm" value="7.4" step="0.1"></label>
+<label>SD of rating<input type="number" id="cs" value="1.8" min="0" step="0.1"></label>
+<label>Confidence level<select id="cc"><option value="0.90">90%</option><option value="0.95" selected>95%</option><option value="0.99">99%</option></select></label>
+</div>
+<output id="ci-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col"></th><th scope="col" class="value">Estimate</th><th scope="col" class="value">SE</th><th scope="col" class="value">Margin of error</th><th scope="col" class="value">Interval</th></tr></thead><tbody id="ci-table"></tbody></table>
+<p class="source">Proportion: p̂ ± z*·√(p̂(1−p̂)/n). Mean: x̄ ± t*·s/√n with n − 1 degrees of freedom. jamovi gives the same mean interval in Descriptives.</p>
+</section>
+
+<section id="cover" aria-labelledby="cover-h">
+<h2 id="cover-h">2. What "95% confidence" means</h2>
+<p class="prompt">The true share is fixed. Each survey gives a different interval. How many of the intervals miss the true value?</p>
+<div class="controls" id="cover-form">
+<label>True share p<input type="number" id="vp" value="0.78" min="0.01" max="0.99" step="0.01"></label>
+<label>Customers per survey n<input type="number" id="vn" value="400" min="10" max="10000" step="10"></label>
+<label>Confidence level<select id="vc"><option value="0.80">80%</option><option value="0.90">90%</option><option value="0.95" selected>95%</option><option value="0.99">99%</option></select></label>
+<button type="button" id="cover-run">Run 50 new surveys</button>
+</div>
+<output id="cover-out" aria-live="polite"></output>
+<div id="cover-plot"></div>
+<p class="source">Red intervals do not contain the true share (dashed line). Running total over all surveys on this page is shown above.</p>
+</section>
+
+<section id="me" aria-labelledby="me-h">
+<h2 id="me-h">3. Margin of error and sample size</h2>
+<p class="prompt">How many responses do you need for a margin of error of ±3 percentage points? What does that cost?</p>
+<div class="controls" id="me-form">
+<label>Expected share p<input type="number" id="mp" value="0.5" min="0.01" max="0.99" step="0.01"></label>
+<label>Target margin (percentage points)<input type="number" id="mt" value="3" min="0.1" max="50" step="0.1"></label>
+<label>Cost per response (EUR)<input type="number" id="mc" value="2" min="0" step="0.5"></label>
+</div>
+<output id="me-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Responses n</th><th scope="col" class="value">95% margin of error</th><th scope="col" class="value">Cost (EUR)</th></tr></thead><tbody id="me-table"></tbody></table>
+<p class="source">Use p = 0.5 when you know nothing: it gives the largest margin. n = (1.96 / ME)² · p(1−p), rounded up.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+S.bind("ci-form", () => {
+  if (!S.valid(["cx", "cn", "ct", "cm", "cs"]) || S.num("cx") > S.num("cn")) { S.$("ci-out").textContent = "Enter x between 0 and n, and n of at least 2."; return; }
+  const x = S.num("cx"), n = S.num("cn"), t0 = S.num("ct"), m = S.num("cm"), s = S.num("cs"), c = Number(S.$("cc").value);
+  const z = S.normInv(1 - (1 - c) / 2), ph = x / n, sep = Math.sqrt(ph * (1 - ph) / n), mep = z * sep;
+  const tq = S.tInv(1 - (1 - c) / 2, n - 1), sem = s / Math.sqrt(n), mem = tq * sem;
+  const lo = ph - mep, hi = ph + mep;
+  S.$("ci-out").textContent = lo > t0 ? `The whole interval is above ${S.pct(t0, 0)}: the target is clearly met.` : hi < t0 ? `The whole interval is below ${S.pct(t0, 0)}: the target is clearly missed.` : `The interval includes ${S.pct(t0, 0)}: the target is not clearly met.`;
+  S.rows("ci-table", [["Share satisfied", ph.toFixed(3), sep.toFixed(3), mep.toFixed(3), `[${lo.toFixed(3)}, ${hi.toFixed(3)}]`], ["Mean rating", m.toFixed(2), sem.toFixed(3), mem.toFixed(3), `[${(m - mem).toFixed(2)}, ${(m + mem).toFixed(2)}]`]]);
+});
+
+let vSeed = 21, total = 0, misses = 0, lastKey = "";
+S.$("cover-run").addEventListener("click", () => { vSeed++; runCover(true); });
+function runCover(add) {
+  if (!S.valid(["vp", "vn"])) { S.$("cover-out").textContent = "Enter p between 0.01 and 0.99 and n from 10 to 10,000."; return; }
+  const p = S.num("vp"), n = S.num("vn"), c = Number(S.$("vc").value), z = S.normInv(1 - (1 - c) / 2), g = S.rng(vSeed), K = 50;
+  const key = [p, n, c].join("|"); if (key !== lastKey) { total = 0; misses = 0; lastKey = key; }
+  const iv = []; for (let i = 0; i < K; i++) { const ph = g.binom(n, p) / n, me = z * Math.sqrt(ph * (1 - ph) / n); iv.push([ph - me, ph + me, ph]); }
+  const miss = iv.filter(([l, h]) => l > p || h < p).length;
+  if (add !== false) { total += K; misses += miss; }
+  S.$("cover-out").textContent = `${miss} of ${K} intervals miss the true value (${S.pct(miss / K, 0)}). All runs with these settings: ${S.pct(total ? 1 - misses / total : 1 - miss / K, 1)} of ${total || K} intervals contain it.`;
+  const lo = Math.min(...iv.map(v => v[0]), p) - 0.01, hi = Math.max(...iv.map(v => v[1]), p) + 0.01;
+  const svg = S.svg(S.$("cover-plot"), 640, 360, "Fifty confidence intervals");
+  const f = S.frame(svg, { xmin: lo, xmax: hi, ymin: 0, ymax: K + 1, xlabel: "Share of satisfied customers" });
+  iv.forEach(([l, h, ph], i) => { const bad = l > p || h < p; S.add(svg, "line", { x1: f.X(l), x2: f.X(h), y1: f.Y(i + 1), y2: f.Y(i + 1), class: bad ? "ci miss" : "ci" }); S.add(svg, "circle", { cx: f.X(ph), cy: f.Y(i + 1), r: 2.5, class: "pt" }); });
+  S.add(svg, "line", { x1: f.X(p), x2: f.X(p), y1: f.Y(0), y2: f.Y(K + 1), class: "ref" });
+}
+S.bind("cover-form", () => runCover(true));
+
+S.bind("me-form", () => {
+  if (!S.valid(["mp", "mt", "mc"])) { S.$("me-out").textContent = "Enter values within the allowed range."; return; }
+  const p = S.num("mp"), t = S.num("mt") / 100, cost = S.num("mc"), z = 1.959964;
+  const need = Math.ceil((z / t) ** 2 * p * (1 - p));
+  S.$("me-out").textContent = `You need about ${S.int(need)} responses (cost EUR ${S.int(need * cost)}).`;
+  S.rows("me-table", [100, 400, 1600, 6400, need].sort((a, b) => a - b).filter((v, i, a) => a.indexOf(v) === i).map(n => [S.int(n) + (n === need ? " (target)" : ""), "± " + (100 * z * Math.sqrt(p * (1 - p) / n)).toFixed(1) + " points", S.int(n * cost)]));
+});
+</script>
+</body>
+</html>

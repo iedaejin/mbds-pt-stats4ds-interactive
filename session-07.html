@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 7 · Hypothesis tests and A/B testing · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 7 · Hypothesis testing and A/B experimentation</h1>
+<nav aria-label="On this page"><a href="#ab">A/B test</a><a href="#welch">Revenue (Welch)</a><a href="#power">Power</a><a href="#peek">Peeking</a></nav>
+</header>
+
+<section id="ab" aria-labelledby="ab-h">
+<h2 id="ab-h">1. A/B test: should we launch the new checkout page?</h2>
+<p class="prompt">Start with the slide numbers (320 and 384 orders from 8,000 visitors each). Then halve the visitors and keep the same rates. Does the decision change?</p>
+<div class="controls" id="ab-form">
+<label>Visitors A<input type="number" id="na" value="8000" min="1" step="1"></label>
+<label>Orders A<input type="number" id="xa" value="320" min="0" step="1"></label>
+<label>Visitors B<input type="number" id="nb" value="8000" min="1" step="1"></label>
+<label>Orders B<input type="number" id="xb" value="384" min="0" step="1"></label>
+<label>Monthly visitors<input type="number" id="traffic" value="100000" min="0" step="1000"></label>
+<label>Average order (EUR)<input type="number" id="aov" value="60" min="0" step="1"></label>
+<label>Margin (%)<input type="number" id="mar" value="30" min="0" max="100" step="1"></label>
+</div>
+<output id="ab-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th></tr></thead><tbody id="ab-table"></tbody></table>
+<div id="ab-plot"></div>
+<p class="source">Pearson's χ² test without continuity correction (as in jamovi). 95% CI for the difference: (p̂B − p̂A) ± 1.96·√(p̂A(1−p̂A)/nA + p̂B(1−p̂B)/nB).</p>
+</section>
+
+<section id="welch" aria-labelledby="welch-h">
+<h2 id="welch-h">2. Revenue per visitor: Welch's t-test from summaries</h2>
+<p class="prompt">Revenue per visitor is very skewed: most visitors spend 0. Why is this metric harder to "win" than conversion?</p>
+<div class="controls" id="welch-form">
+<label>Mean A<input type="number" id="ma" value="2.40" step="0.01"></label>
+<label>SD A<input type="number" id="sa" value="15" min="0.01" step="0.1"></label>
+<label>n A<input type="number" id="wna" value="8000" min="2" step="1"></label>
+<label>Mean B<input type="number" id="mb" value="2.88" step="0.01"></label>
+<label>SD B<input type="number" id="sb" value="16.5" min="0.01" step="0.1"></label>
+<label>n B<input type="number" id="wnb" value="8000" min="2" step="1"></label>
+</div>
+<output id="welch-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th></tr></thead><tbody id="welch-table"></tbody></table>
+</section>
+
+<section id="power" aria-labelledby="power-h">
+<h2 id="power-h">3. Power and sample size</h2>
+<p class="prompt">How many visitors per group do you need to detect a lift from 4.0% to 4.8% with 80% power? And to detect 4.0% to 4.4%?</p>
+<div class="controls" id="power-form">
+<label>Baseline rate (%)<input type="number" id="p1" value="4" min="0.1" max="99" step="0.1"></label>
+<label>Rate to detect (%)<input type="number" id="p2" value="4.8" min="0.1" max="99" step="0.1"></label>
+<label>Significance level α<select id="alpha"><option value="0.01">0.01</option><option value="0.05" selected>0.05</option><option value="0.10">0.10</option></select></label>
+<label>Target power<select id="pw"><option value="0.8" selected>80%</option><option value="0.9">90%</option></select></label>
+</div>
+<output id="power-out" aria-live="polite"></output>
+<div id="power-plot"></div>
+<p class="source">Two-sided test for two proportions, normal approximation (same formula as R's power.prop.test).</p>
+</section>
+
+<section id="peek" aria-labelledby="peek-h">
+<h2 id="peek-h">4. Why peeking is a problem</h2>
+<p class="prompt">Both versions are identical (an A/A test), so every "significant" result is a false positive. Compare checking once at the end with checking every day and stopping at the first p &lt; 0.05.</p>
+<div class="controls" id="peek-form">
+<label>Conversion rate (%)<input type="number" id="kp" value="4" min="0.5" max="50" step="0.5"></label>
+<label>Visitors per group per day<input type="number" id="kv" value="500" min="50" max="20000" step="50"></label>
+<label>Days<input type="number" id="kd" value="20" min="2" max="60" step="1"></label>
+<button type="button" id="peek-run">Simulate 2,000 experiments</button>
+</div>
+<output id="peek-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Rule</th><th scope="col" class="value">False-positive rate</th></tr></thead><tbody id="peek-table"></tbody></table>
+<p class="source">A correct test at α = 0.05 should give about 5% false positives.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+S.bind("ab-form", () => {
+  const ids = ["na", "xa", "nb", "xb", "traffic", "aov", "mar"];
+  if (!S.valid(ids) || S.num("xa") > S.num("na") || S.num("xb") > S.num("nb")) { S.$("ab-out").textContent = "Orders cannot be more than visitors."; return; }
+  const na = S.num("na"), xa = S.num("xa"), nb = S.num("nb"), xb = S.num("xb");
+  const pa = xa / na, pb = xb / nb, d = pb - pa, se = Math.sqrt(pa * (1 - pa) / na + pb * (1 - pb) / nb);
+  const N = na + nb, X = xa + xb, cells = [[xa, na - xa], [xb, nb - xb]], rows = [na, nb], cols = [X, N - X];
+  let chi2 = 0; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const e = rows[i] * cols[j] / N; chi2 += (cells[i][j] - e) ** 2 / e; }
+  const p = S.chi2Pval1(chi2), lo = d - 1.96 * se, hi = d + 1.96 * se;
+  const value = v => S.num("traffic") * v * S.num("aov") * S.num("mar") / 100;
+  S.$("ab-out").textContent = (p < 0.05 ? `Significant at 5% (${S.pTxt(p)}). ` : `Not significant at 5% (${S.pTxt(p)}). `) + `Extra margin per month: EUR ${S.int(value(d))} (95% CI EUR ${S.int(value(lo))} to ${S.int(value(hi))}).`;
+  S.rows("ab-table", [["Conversion A / B", `${S.pct(pa, 2)} / ${S.pct(pb, 2)}`], ["Absolute difference", (100 * d).toFixed(2) + " points"], ["Relative difference", S.pct(d / pa, 1)], ["95% CI for the difference", `[${(100 * lo).toFixed(2)}, ${(100 * hi).toFixed(2)}] points`], ["χ² (df = 1)", chi2.toFixed(2)], ["p-value", S.pval(p)], ["Effect size φ", Math.sqrt(chi2 / N).toFixed(3)]]);
+  const svg = S.svg(S.$("ab-plot"), 640, 240, "Conversion rates with 95% intervals");
+  const ymax = Math.max(pa, pb) * 100 * 1.4;
+  const f = S.frame(svg, { xmin: 0, xmax: 2, ymin: 0, ymax, xticks: [], ylabel: "Conversion rate (%)" });
+  [["A: current page", pa, na, "bar muted"], ["B: new page", pb, nb, "bar alt"]].forEach(([lab, q, n, cls], i) => {
+    const x0 = f.X(i + 0.25), x1 = f.X(i + 0.75), s = Math.sqrt(q * (1 - q) / n) * 196;
+    S.add(svg, "rect", { x: x0, y: f.Y(100 * q), width: x1 - x0, height: f.Y(0) - f.Y(100 * q), class: cls });
+    S.add(svg, "line", { x1: (x0 + x1) / 2, x2: (x0 + x1) / 2, y1: f.Y(100 * q - s), y2: f.Y(100 * q + s), class: "axis", "stroke-width": 2 });
+    S.add(svg, "text", { x: (x0 + x1) / 2, y: f.h - 22, "text-anchor": "middle", class: "lab" }, lab);
+  });
+});
+
+S.bind("welch-form", () => {
+  if (!S.valid(["ma", "sa", "wna", "mb", "sb", "wnb"])) { S.$("welch-out").textContent = "Enter SD > 0 and n ≥ 2."; return; }
+  const m1 = S.num("ma"), s1 = S.num("sa"), n1 = S.num("wna"), m2 = S.num("mb"), s2 = S.num("sb"), n2 = S.num("wnb");
+  const v1 = s1 * s1 / n1, v2 = s2 * s2 / n2, se = Math.sqrt(v1 + v2), df = (v1 + v2) ** 2 / (v1 * v1 / (n1 - 1) + v2 * v2 / (n2 - 1));
+  const t = (m2 - m1) / se, p = 2 * (1 - S.tCdf(Math.abs(t), df)), tq = S.tInv(0.975, df);
+  S.$("welch-out").textContent = `Difference B − A = ${S.fmt(m2 - m1, 2)} EUR, ${S.pTxt(p)}.` + (p < 0.05 ? " Significant at 5%." : " Not significant at 5%.");
+  S.rows("welch-table", [["Difference in means (EUR)", S.fmt(m2 - m1, 2)], ["Standard error", S.fmt(se, 3)], ["t", S.fmt(t, 2)], ["Welch df", S.fmt(df, 1)], ["p-value (two-sided)", S.pval(p)], ["95% CI (EUR)", `[${S.fmt(m2 - m1 - tq * se, 2)}, ${S.fmt(m2 - m1 + tq * se, 2)}]`], ["Cohen's d", S.fmt((m2 - m1) / Math.sqrt((s1 * s1 + s2 * s2) / 2), 3)]]);
+});
+
+const powerAt = (n, p1, p2, a) => { const za = S.normInv(1 - a / 2); return S.normCdf((Math.sqrt(n) * Math.abs(p1 - p2) - za * Math.sqrt((p1 + p2) * (2 - p1 - p2) / 2)) / Math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))); };
+S.bind("power-form", () => {
+  if (!S.valid(["p1", "p2"]) || S.num("p1") === S.num("p2")) { S.$("power-out").textContent = "Enter two different rates."; return; }
+  const p1 = S.num("p1") / 100, p2 = S.num("p2") / 100, a = Number(S.$("alpha").value), pw = Number(S.$("pw").value);
+  const za = S.normInv(1 - a / 2), zb = S.normInv(pw);
+  const n = Math.ceil(((za * Math.sqrt((p1 + p2) * (2 - p1 - p2) / 2) + zb * Math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) / (p2 - p1)) ** 2);
+  S.$("power-out").textContent = `About ${S.int(n)} visitors per group (${S.int(2 * n)} in total) for ${S.pct(pw, 0)} power.`;
+  const nmax = n * 2.2, svg = S.svg(S.$("power-plot"), 640, 240, "Power against visitors per group");
+  const f = S.frame(svg, { xmin: 0, xmax: nmax, ymin: 0, ymax: 1, xlabel: "Visitors per group", ylabel: "Power", yfmt: t => (100 * t).toFixed(0) + "%", xfmt: t => S.int(t) });
+  const pts = []; for (let i = 1; i <= 200; i++) { const m = nmax * i / 200; pts.push(`${f.X(m)},${f.Y(powerAt(m, p1, p2, a))}`); }
+  S.add(svg, "polyline", { points: pts.join(" "), class: "curve" });
+  S.add(svg, "line", { x1: f.X(n), x2: f.X(n), y1: f.Y(0), y2: f.Y(1), class: "ref" });
+});
+
+let kSeed = 9;
+S.$("peek-run").addEventListener("click", () => { kSeed++; runPeek(); });
+function runPeek() {
+  if (!S.valid(["kp", "kv", "kd"])) { S.$("peek-out").textContent = "Enter values within the allowed range."; return; }
+  const p = S.num("kp") / 100, v = S.num("kv"), D = S.num("kd"), g = S.rng(kSeed), R = 2000;
+  let fpEnd = 0, fpPeek = 0;
+  for (let r = 0; r < R; r++) {
+    let xa = 0, xb = 0, stopped = false, z = 0;
+    for (let day = 1; day <= D; day++) {
+      xa += g.binom(v, p); xb += g.binom(v, p);
+      const n = v * day, pp = (xa + xb) / (2 * n), se = Math.sqrt(pp * (1 - pp) * 2 / n);
+      z = se > 0 ? (xb - xa) / n / se : 0;
+      if (!stopped && Math.abs(z) > 1.959964) stopped = true;
+    }
+    if (stopped) fpPeek++; if (Math.abs(z) > 1.959964) fpEnd++;
+  }
+  S.$("peek-out").textContent = `Checking every day finds a "winner" in ${S.pct(fpPeek / R, 1)} of experiments where there is no real difference.`;
+  S.rows("peek-table", [["Test once, at the end", S.pct(fpEnd / R, 1)], [`Check every day for ${D} days, stop at first p < 0.05`, S.pct(fpPeek / R, 1)]]);
+}
+S.bind("peek-form", runPeek);
+</script>
+</body>
+</html>

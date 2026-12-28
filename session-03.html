@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 3 · Distributions, sampling and simulation · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 3 · Probability distributions, sampling and simulation</h1>
+<nav aria-label="On this page"><a href="#binom">Binomial</a><a href="#norm">Normal</a><a href="#mc">Monte Carlo</a><a href="#clt">Central Limit Theorem</a></nav>
+</header>
+
+<section id="binom" aria-labelledby="binom-h">
+<h2 id="binom-h">1. Binomial: orders from today's visitors</h2>
+<p class="prompt">With 200 visitors and a 3% conversion rate, how unusual is a day with 3 orders or fewer?</p>
+<div class="controls" id="binom-form">
+<label>Visitors n<input type="number" id="bn" value="200" min="1" max="2000" step="1"></label>
+<label>Conversion rate p<input type="number" id="bp" value="0.03" min="0" max="1" step="0.005"></label>
+<label>Orders k<input type="number" id="bk" value="3" min="0" max="2000" step="1"></label>
+</div>
+<output id="b-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Probability</th><th scope="col" class="value">Value</th><th scope="col">Excel</th></tr></thead><tbody id="b-table"></tbody></table>
+<div id="b-plot"></div>
+</section>
+
+<section id="norm" aria-labelledby="norm-h">
+<h2 id="norm-h">2. Normal: daily demand and stock</h2>
+<p class="prompt">Demand is N(500, 80). How much stock covers 95% of days? Try 99%.</p>
+<div class="controls" id="norm-form">
+<label>Mean μ<input type="number" id="nm" value="500" step="1"></label>
+<label>SD σ<input type="number" id="ns" value="80" min="0.01" step="1"></label>
+<label>Value x<input type="number" id="nx" value="650" step="1"></label>
+<label>Probability for the quantile<input type="number" id="nq" value="0.95" min="0.001" max="0.999" step="0.01"></label>
+</div>
+<output id="n-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th><th scope="col">Excel</th></tr></thead><tbody id="n-table"></tbody></table>
+<div id="n-plot"></div>
+</section>
+
+<section id="mc" aria-labelledby="mc-h">
+<h2 id="mc-h">3. Monte Carlo: how much do conversion rates vary?</h2>
+<p class="prompt">The true rate never changes. Simulate many weeks of visitors. What happens to the spread when you use 4 times more visitors?</p>
+<div class="controls" id="mc-form">
+<label>True conversion rate p<input type="number" id="mp" value="0.03" min="0.001" max="0.5" step="0.005"></label>
+<label>Visitors per sample n<input type="number" id="mn" value="400" min="10" max="20000" step="10"></label>
+<label>Number of samples<input type="number" id="mk" value="1000" min="10" max="5000" step="10"></label>
+<button type="button" id="mc-run">Simulate again</button>
+</div>
+<output id="mc-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col"></th><th scope="col" class="value">Value</th></tr></thead><tbody id="mc-table"></tbody></table>
+<div id="mc-plot"></div>
+<p class="source">In Excel, one visitor is =IF(RAND()&lt;p, 1, 0); this page repeats that n times per sample.</p>
+</section>
+
+<section id="clt" aria-labelledby="clt-h">
+<h2 id="clt-h">4. Central Limit Theorem: averages of skewed order values</h2>
+<p class="prompt">Order values are skewed to the right. Move the sample size from 1 to 30. When does the histogram of sample means look normal?</p>
+<div class="controls" id="clt-form">
+<label>Orders per sample n: <span id="cn-v"></span><input type="range" id="cn" value="1" min="1" max="100" step="1"></label>
+<button type="button" id="clt-run" class="secondary">New samples</button>
+</div>
+<output id="clt-out" aria-live="polite"></output>
+<div id="clt-plot"></div>
+<p class="source">Order values are simulated from a log-normal distribution with mean about 50 EUR and SD about 33 EUR. 3,000 samples. Orange curve: the normal curve with mean μ and SE = σ/√n.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+S.bind("binom-form", () => {
+  if (!S.valid(["bn", "bp", "bk"])) { S.$("b-out").textContent = "Enter n from 1 to 2000, p from 0 to 1, k from 0 to n."; return; }
+  const n = S.num("bn"), p = S.num("bp"), k = Math.min(S.num("bk"), n);
+  const le = S.binomCdf(k, n, p), eq = S.binomPmf(k, n, p), ge = 1 - S.binomCdf(k - 1, n, p);
+  S.$("b-out").textContent = `Expected orders np = ${S.fmt(n * p, 1)}. P(X ≤ ${k}) = ${le.toFixed(3)}.`;
+  S.rows("b-table", [[`P(X ≤ ${k})`, le.toFixed(3), `=BINOM.DIST(${k}, ${n}, ${p}, TRUE)`], [`P(X = ${k})`, eq.toFixed(3), `=BINOM.DIST(${k}, ${n}, ${p}, FALSE)`], [`P(X ≥ ${k})`, ge.toFixed(3), `=1-BINOM.DIST(${k - 1}, ${n}, ${p}, TRUE)`]]);
+  const sd = Math.sqrt(n * p * (1 - p)), lo = Math.max(0, Math.floor(n * p - 4.5 * sd - 1)), hi = Math.min(n, Math.ceil(n * p + 4.5 * sd + 1));
+  const ks = []; for (let i = lo; i <= hi; i++) ks.push(i);
+  const ps = ks.map(i => S.binomPmf(i, n, p)), ymax = Math.max(...ps) * 1.1;
+  const svg = S.svg(S.$("b-plot"), 640, 240, "Binomial probabilities");
+  const f = S.frame(svg, { xmin: lo - 0.5, xmax: hi + 0.5, ymin: 0, ymax, xlabel: "Number of orders", ylabel: "Probability", yfmt: t => t.toFixed(2) });
+  const bw = Math.max(1, (f.X(1) - f.X(0)) * 0.8);
+  ks.forEach((i, j) => S.add(svg, "rect", { x: f.X(i) - bw / 2, y: f.Y(ps[j]), width: bw, height: f.Y(0) - f.Y(ps[j]), class: i <= k ? "bar hi" : "bar" }));
+});
+
+S.bind("norm-form", () => {
+  if (!S.valid(["nm", "ns", "nx", "nq"])) { S.$("n-out").textContent = "Enter σ > 0 and a probability between 0.001 and 0.999."; return; }
+  const mu = S.num("nm"), sd = S.num("ns"), x = S.num("nx"), q = S.num("nq");
+  const le = S.normCdf(x, mu, sd), qv = S.normInv(q, mu, sd);
+  S.$("n-out").textContent = `P(D > ${x}) = ${(1 - le).toFixed(3)}. Stock for ${S.pct(q, 1)} of days: ${S.fmt(qv, 0)} units.`;
+  S.rows("n-table", [[`P(D ≤ ${x})`, le.toFixed(3), `=NORM.DIST(${x}, ${mu}, ${sd}, TRUE)`], [`P(D > ${x})`, (1 - le).toFixed(3), `=1-NORM.DIST(${x}, ${mu}, ${sd}, TRUE)`], [`Quantile for ${q}`, S.fmt(qv, 1), `=NORM.INV(${q}, ${mu}, ${sd})`]]);
+  const lo = mu - 4 * sd, hi = mu + 4 * sd, ymax = S.normPdf(mu, mu, sd) * 1.1;
+  const svg = S.svg(S.$("n-plot"), 640, 240, "Normal density with the area above x shaded");
+  const f = S.frame(svg, { xmin: lo, xmax: hi, ymin: 0, ymax, xlabel: "Daily demand (units)" });
+  const xs = Math.min(Math.max(x, lo), hi), sh = [`${f.X(xs)},${f.Y(0)}`];
+  for (let i = 0; i <= 100; i++) { const v = xs + (hi - xs) * i / 100; sh.push(`${f.X(v)},${f.Y(S.normPdf(v, mu, sd))}`); }
+  sh.push(`${f.X(hi)},${f.Y(0)}`); S.add(svg, "polygon", { points: sh.join(" "), class: "shade" });
+  const pts = []; for (let i = 0; i <= 200; i++) { const v = lo + (hi - lo) * i / 200; pts.push(`${f.X(v)},${f.Y(S.normPdf(v, mu, sd))}`); }
+  S.add(svg, "polyline", { points: pts.join(" "), class: "curve" });
+  S.add(svg, "line", { x1: f.X(qv), x2: f.X(qv), y1: f.Y(0), y2: f.Y(ymax), class: "ref" });
+  S.add(svg, "text", { x: f.X(qv) + 5, y: f.Y(ymax * 0.9), class: "lab" }, "quantile");
+});
+
+let mcSeed = 3;
+S.$("mc-run").addEventListener("click", () => { mcSeed++; runMC(); });
+function runMC() {
+  if (!S.valid(["mp", "mn", "mk"])) { S.$("mc-out").textContent = "Enter values within the allowed range."; return; }
+  const p = S.num("mp"), n = S.num("mn"), k = S.num("mk"), g = S.rng(mcSeed), r = [];
+  for (let i = 0; i < k; i++) r.push(g.binom(n, p) / n);
+  const se = Math.sqrt(p * (1 - p) / n), sdSim = S.sd(r);
+  S.$("mc-out").textContent = `Simulated SD of the conversion rate: ${S.pct(sdSim, 2)}. Formula SE = √(p(1−p)/n) = ${S.pct(se, 2)}.`;
+  const inside = r.filter(v => Math.abs(v - p) <= 2 * se).length / k;
+  S.rows("mc-table", [["Mean of simulated rates", S.pct(S.mean(r), 2)], ["Lowest / highest rate", `${S.pct(Math.min(...r), 2)} / ${S.pct(Math.max(...r), 2)}`], ["Samples within ±2 SE of p", S.pct(inside, 1)]]);
+  const hi = Math.max(p * 2.5, p + 5 * Math.sqrt(p * (1 - p) / 100));
+  S.hist(S.$("mc-plot"), r.map(v => 100 * v), { xmin: 0, xmax: 100 * hi, bins: 50, xlabel: "Conversion rate (%)", vlines: [{ x: 100 * p }], label: "Histogram of simulated conversion rates" });
+}
+S.bind("mc-form", runMC);
+
+let cSeed = 5;
+const mlog = Math.log(42), slog = 0.6, muO = Math.exp(mlog + slog * slog / 2), sdO = Math.sqrt((Math.exp(slog * slog) - 1) * Math.exp(2 * mlog + slog * slog));
+S.$("clt-run").addEventListener("click", () => { cSeed++; runCLT(); });
+function runCLT() {
+  const n = S.num("cn"); S.$("cn-v").textContent = n;
+  const g = S.rng(cSeed), means = [];
+  for (let i = 0; i < 3000; i++) { let s = 0; for (let j = 0; j < n; j++) s += Math.exp(g.norm(mlog, slog)); means.push(s / n); }
+  const se = sdO / Math.sqrt(n);
+  S.$("clt-out").textContent = `n = ${n}: SD of the sample means ${S.fmt(S.sd(means), 1)} EUR; σ/√n = ${S.fmt(se, 1)} EUR.`;
+  S.hist(S.$("clt-plot"), means, { xmin: 0, xmax: 200, bins: 80, xlabel: n === 1 ? "Order value (EUR)" : `Mean of ${n} orders (EUR)`, curve: n >= 2 ? (x => S.normPdf(x, muO, se)) : null, vlines: [{ x: muO }], label: "Histogram of sample means" });
+}
+S.bind("clt-form", runCLT);
+</script>
+</body>
+</html>

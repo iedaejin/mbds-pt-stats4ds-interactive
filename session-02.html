@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 2 · Probability and decisions · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 2 · Probability and decision-making under uncertainty</h1>
+<nav aria-label="On this page"><a href="#fraud">Fraud alarm</a><a href="#ev">Two campaigns</a></nav>
+</header>
+
+<section id="fraud" aria-labelledby="fraud-h">
+<h2 id="fraud-h">1. Fraud alarm: how often is an alarm real?</h2>
+<p class="prompt">Guess first: with 0.5% fraud, 95% sensitivity and a 2% false-positive rate, what share of alarms are real fraud? Then lower and raise the prevalence.</p>
+<div class="controls" id="fraud-form">
+<label>Prevalence of fraud (%)<input type="number" id="fr-prev" value="0.5" min="0.01" max="50" step="0.01"></label>
+<label>Sensitivity (%)<input type="number" id="fr-sens" value="95" min="1" max="100" step="0.1"></label>
+<label>False-positive rate (%)<input type="number" id="fr-fpr" value="2" min="0" max="50" step="0.1"></label>
+<label>Transactions<input type="number" id="fr-n" value="100000" min="1000" max="10000000" step="1000"></label>
+<label>Cost of a review (EUR)<input type="number" id="fr-crev" value="5" min="0" step="0.5"></label>
+<label>Cost of a missed fraud (EUR)<input type="number" id="fr-cmiss" value="400" min="0" step="10"></label>
+</div>
+<output id="fr-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col"></th><th scope="col" class="value">Alarm</th><th scope="col" class="value">No alarm</th><th scope="col" class="value">Total</th></tr></thead><tbody id="fr-table"></tbody></table>
+<table><thead><tr><th scope="col">Cost</th><th scope="col" class="value">EUR</th></tr></thead><tbody id="fr-cost"></tbody></table>
+<div id="fr-plot"></div>
+<p class="source">Default values are those of the Session 2 slides. The chart shows P(fraud | alarm) for prevalence from 0.1% to 20%, keeping the other inputs fixed.</p>
+</section>
+
+<section id="ev" aria-labelledby="ev-h">
+<h2 id="ev-h">2. Expected value and risk: two marketing campaigns</h2>
+<p class="prompt">Which campaign would you choose? Change the probability of a loss for campaign A and see when B becomes the better choice.</p>
+<div class="controls" id="ev-form">
+<fieldset><legend>Campaign A: profit (k EUR) and probability</legend>
+<div class="controls">
+<label>Good<input type="number" id="a1" value="50" step="1"></label><label>P<input type="number" id="pa1" value="0.3" min="0" max="1" step="0.05"></label>
+<label>Average<input type="number" id="a2" value="20" step="1"></label><label>P<input type="number" id="pa2" value="0.5" min="0" max="1" step="0.05"></label>
+<label>Bad<input type="number" id="a3" value="-10" step="1"></label><label>P<input type="number" id="pa3" value="0.2" min="0" max="1" step="0.05"></label>
+</div></fieldset>
+<fieldset><legend>Campaign B: known profit (k EUR)</legend>
+<label>Profit<input type="number" id="b1" value="20" step="1"></label>
+</fieldset>
+</div>
+<output id="ev-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col"></th><th scope="col" class="value">Campaign A</th><th scope="col" class="value">Campaign B</th></tr></thead><tbody id="ev-table"></tbody></table>
+<p class="source">E(X) = Σ x·P(x); SD = √Σ (x − E)²·P(x). In Excel: =SUMPRODUCT(values, probabilities).</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+S.bind("fraud-form", () => {
+  const ids = ["fr-prev", "fr-sens", "fr-fpr", "fr-n", "fr-crev", "fr-cmiss"];
+  if (!S.valid(ids)) { S.$("fr-out").textContent = "Enter values within the allowed range."; return; }
+  const prev = S.num("fr-prev") / 100, sens = S.num("fr-sens") / 100, fpr = S.num("fr-fpr") / 100, N = S.num("fr-n");
+  const fraud = N * prev, tp = fraud * sens, fn = fraud - tp, good = N - fraud, fp = good * fpr, tn = good - fp;
+  const ppv = tp / (tp + fp);
+  S.$("fr-out").textContent = `P(fraud | alarm) = ${S.pct(ppv)}. About ${ppv > 0 ? "1 in " + S.fmt(1 / ppv, 1) : "none of the"} alarms is real fraud.`;
+  S.rows("fr-table", [["Fraud", S.int(tp), S.int(fn), S.int(fraud)], ["Not fraud", S.int(fp), S.int(tn), S.int(good)], ["Total", S.int(tp + fp), S.int(fn + tn), S.int(N)]]);
+  const crev = S.num("fr-crev"), cmiss = S.num("fr-cmiss");
+  S.rows("fr-cost", [["Reviews of all alarms", S.int((tp + fp) * crev)], ["Missed fraud", S.int(fn * cmiss)], ["Total with the system", S.int((tp + fp) * crev + fn * cmiss)], ["Without the system (all fraud missed)", S.int(fraud * cmiss)]]);
+  const svg = S.svg(S.$("fr-plot"), 640, 240, "P(fraud given alarm) against prevalence");
+  const f = S.frame(svg, { xmin: 0, xmax: 20, ymin: 0, ymax: 1, xlabel: "Prevalence of fraud (%)", ylabel: "P(fraud | alarm)", yfmt: t => (100 * t).toFixed(0) + "%" });
+  const pts = []; for (let i = 1; i <= 200; i++) { const p = i / 1000; pts.push(`${f.X(100 * p)},${f.Y(sens * p / (sens * p + fpr * (1 - p)))}`); }
+  S.add(svg, "polyline", { points: pts.join(" "), class: "curve" });
+  if (prev <= 0.2) S.add(svg, "circle", { cx: f.X(100 * prev), cy: f.Y(ppv), r: 6, class: "pt" });
+});
+
+S.bind("ev-form", () => {
+  const ids = ["a1", "a2", "a3", "pa1", "pa2", "pa3", "b1"];
+  if (!S.valid(ids)) { S.$("ev-out").textContent = "Enter valid numbers; probabilities between 0 and 1."; return; }
+  const x = [S.num("a1"), S.num("a2"), S.num("a3")], p = [S.num("pa1"), S.num("pa2"), S.num("pa3")], b = S.num("b1");
+  const tot = S.sum(p);
+  if (Math.abs(tot - 1) > 1e-9) { S.$("ev-out").textContent = `The probabilities of A add up to ${S.fmt(tot, 2)}. They must add up to 1.`; S.rows("ev-table", []); return; }
+  const e = S.sum(x.map((v, i) => v * p[i])), sd = Math.sqrt(S.sum(x.map((v, i) => (v - e) ** 2 * p[i])));
+  const ploss = S.sum(x.map((v, i) => (v < 0 ? p[i] : 0)));
+  S.$("ev-out").textContent = e > b ? `A has the higher expected profit (+${S.fmt(e - b, 1)} k EUR), but it is riskier.` : e < b ? `B has the higher expected profit (+${S.fmt(b - e, 1)} k EUR) and no risk.` : "Same expected profit; B has no risk.";
+  S.rows("ev-table", [["Expected profit (k EUR)", S.fmt(e, 1), S.fmt(b, 1)], ["Standard deviation (k EUR)", S.fmt(sd, 1), "0.0"], ["Probability of a loss", S.pct(ploss, 0), b < 0 ? "100%" : "0%"]]);
+});
+</script>
+</body>
+</html>
