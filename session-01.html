@@ -11,7 +11,8 @@
 <header>
 <p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
 <h1>Session 1 · Data, variability and exploratory data analysis</h1>
-<nav aria-label="On this page"><a href="#kpi">One wrong value</a><a href="#cor">Correlation</a></nav>
+<nav aria-label="On this page"><a href="#kpi">One wrong value</a><a href="#cor">Correlation</a><a href="datasets.html#s01">Datasets</a></nav>
+<p class="data">Data for jamovi: <a href="data/s01_orders.csv" download>s01_orders.csv</a> and <a href="data/s01_customers.csv" download>s01_customers.csv</a> (<a href="datasets.html#s01">variables</a>).</p>
 </header>
 
 <section id="kpi" aria-labelledby="kpi-h">
@@ -22,11 +23,14 @@
 <textarea id="kpi-data">42, 55, 38, 61, 47, 50, 44, 58, 9999, NA</textarea></label>
 <label class="check"><input type="checkbox" id="kpi-cut"> Remove orders above</label>
 <label>Limit (EUR)<input type="number" id="kpi-limit" value="1000" min="0" step="1"></label>
+<label class="check"><input type="checkbox" id="kpi-neg"> Remove negative values</label>
+<button type="button" id="kpi-load" class="secondary">Load the course orders (1,202 rows)</button>
+<button type="button" id="kpi-reset" class="secondary">Back to the 10 orders</button>
 </div>
 <output id="kpi-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col">Statistic</th><th scope="col" class="value">Value</th></tr></thead><tbody id="kpi-table"></tbody></table>
 <div id="kpi-plot"></div>
-<p class="source">Same numbers as the Session 1 slide "How Data Problems Change a KPI". Quartiles use the same rule as jamovi and Excel (QUARTILE.INC).</p>
+<p class="source">The 10 orders are the numbers on the Session 1 slide "How Data Problems Change a KPI". The course file <code>s01_orders.csv</code> has more problems than the ones you can remove here: open it in jamovi and find them all before you report the average order value. Quartiles use the same rule as jamovi and Excel (QUARTILE.INC).</p>
 </section>
 
 <section id="cor" aria-labelledby="cor-h">
@@ -35,15 +39,16 @@
 <div class="controls" id="cor-form">
 <label>True correlation <span id="cor-rho-v"></span><input type="range" id="cor-rho" min="-1" max="1" step="0.05" value="0.6"></label>
 <label>Customers (n)<input type="number" id="cor-n" value="60" min="5" max="500" step="1"></label>
+<label class="check"><input type="checkbox" id="cor-data"> Use the course data (<code>s01_customers.csv</code>)</label>
 <label class="check"><input type="checkbox" id="cor-out"> Add one outlier</label>
 <button type="button" id="cor-new" class="secondary">New sample</button>
 </div>
 <output id="cor-res" aria-live="polite"></output>
 <div id="cor-plot"></div>
-<p class="source">Simulated data: website visits per month (x) and spending per month (y). Correlation measures a linear relation; it does not prove causation.</p>
+<p class="source">Simulated data: website visits per month (x) and spending per month (y). With the course data you see the 494 customers of <code>s01_customers.csv</code> with both values (6 have a missing spend). Correlation measures a linear relation; it does not prove causation.</p>
 </section>
 
-<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
 </main>
 <script>
 "use strict";
@@ -55,18 +60,20 @@ S.bind("kpi-form", () => {
   const limitOn = S.$("kpi-cut").checked, limit = S.num("kpi-limit");
   let removed = 0;
   if (limitOn && Number.isFinite(limit)) { const before = x.length; x = x.filter(v => v <= limit); removed = before - x.length; }
+  if (S.$("kpi-neg").checked) { const before = x.length; x = x.filter(v => v >= 0); removed += before - x.length; }
   if (x.length < 2) { S.$("kpi-out").textContent = "Enter at least two numbers."; S.rows("kpi-table", []); S.$("kpi-plot").replaceChildren(); return; }
   const q1 = S.quantile(x, 0.25), q3 = S.quantile(x, 0.75);
   S.$("kpi-out").textContent = `Mean ${S.fmt(S.mean(x), 1)} EUR, median ${S.fmt(S.median(x), 1)} EUR.` + (removed ? ` ${removed} order(s) removed.` : "");
   S.rows("kpi-table", [
-    ["Values used (n)", S.int(x.length)], ["Missing (NA)", S.int(missing)], ["Removed by the limit", S.int(removed)],
+    ["Values used (n)", S.int(x.length)], ["Missing (NA)", S.int(missing)], ["Removed by the filters", S.int(removed)],
     ["Mean (EUR)", S.fmt(S.mean(x), 1)], ["Median (EUR)", S.fmt(S.median(x), 1)],
     ["Standard deviation (EUR)", S.fmt(S.sd(x), 1)], ["IQR (EUR)", S.fmt(q3 - q1, 1)],
     ["Min / Max (EUR)", `${S.fmt(Math.min(...x), 0)} / ${S.fmt(Math.max(...x), 0)}`]]);
   const lo = Math.min(...x), hi = Math.max(...x), pad = (hi - lo) * 0.05 || 1;
   const svg = S.svg(S.$("kpi-plot"), 640, 150, "Dot plot of order values with mean and median");
   const f = S.frame(svg, { xmin: lo - pad, xmax: hi + pad, ymin: 0, ymax: 1, xlabel: "Order value (EUR)" });
-  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v), cy: f.Y(0.35 + 0.08 * (i % 3)), r: 6, class: "pt" }));
+  const big = x.length > 60;
+  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v), cy: f.Y(big ? 0.15 + 0.6 * ((i * 0.618) % 1) : 0.35 + 0.08 * (i % 3)), r: big ? 3 : 6, class: "pt" }));
   const m = S.mean(x), md = S.median(x);
   S.add(svg, "line", { x1: f.X(m), x2: f.X(m), y1: f.Y(0), y2: f.Y(0.95), class: "fit2" });
   S.add(svg, "text", { x: f.X(m) + 5, y: f.Y(0.85), class: "lab" }, "mean");
@@ -74,21 +81,42 @@ S.bind("kpi-form", () => {
   S.add(svg, "text", { x: f.X(md) + 5, y: f.Y(0.7), class: "lab" }, "median");
 });
 
+const kpiDefault = S.$("kpi-data").value;
+S.$("kpi-load").addEventListener("click", () => {
+  S.$("kpi-out").textContent = "Loading s01_orders.csv ...";
+  S.csv("s01_orders.csv").then(d => {
+    S.$("kpi-data").value = d.map(r => (r.order_value === null ? "NA" : r.order_value)).join(", ");
+    S.$("kpi-data").dispatchEvent(new Event("input", { bubbles: true }));
+  }).catch(() => { S.$("kpi-out").textContent = "Could not load the file. Download it from the Datasets page."; });
+});
+S.$("kpi-reset").addEventListener("click", () => { S.$("kpi-data").value = kpiDefault; S.$("kpi-data").dispatchEvent(new Event("input", { bubbles: true })); });
+
 /* 2. Correlation */
+let corData = null;
 let corSeed = 11;
 S.$("cor-new").addEventListener("click", () => { corSeed++; drawCor(); });
 function drawCor() {
   const rho = S.num("cor-rho"); S.$("cor-rho-v").textContent = rho.toFixed(2);
   if (!S.valid(["cor-n"])) { S.$("cor-res").textContent = "Enter n between 5 and 500."; return; }
+  const useData = S.$("cor-data").checked;
+  ["cor-rho", "cor-n", "cor-new"].forEach(id => { S.$(id).disabled = useData; });
+  if (useData && !corData) {
+    S.$("cor-res").textContent = "Loading s01_customers.csv ...";
+    S.csv("s01_customers.csv").then(d => { corData = d.filter(r => r.visits_month !== null && r.spend_month !== null); drawCor(); })
+      .catch(() => { S.$("cor-res").textContent = "Could not load the file. Download it from the Datasets page."; });
+    return;
+  }
   const n = S.num("cor-n"), g = S.rng(corSeed), x = [], y = [];
-  for (let i = 0; i < n; i++) { const z1 = g.norm(), z2 = g.norm(); x.push(8 + 3 * z1); y.push(60 + 20 * (rho * z1 + Math.sqrt(1 - rho * rho) * z2)); }
+  if (useData) corData.forEach(r => { x.push(r.visits_month); y.push(r.spend_month); });
+  else for (let i = 0; i < n; i++) { const z1 = g.norm(), z2 = g.norm(); x.push(8 + 3 * z1); y.push(60 + 20 * (rho * z1 + Math.sqrt(1 - rho * rho) * z2)); }
   const r0 = S.cor(x, y);
   if (S.$("cor-out").checked) { x.push(25); y.push(rho >= 0 ? 0 : 160); }
   const r = S.cor(x, y);
-  S.$("cor-res").textContent = S.$("cor-out").checked ? `r = ${r.toFixed(2)} with the outlier (r = ${r0.toFixed(2)} without it).` : `Sample correlation r = ${r.toFixed(2)}.`;
+  S.$("cor-res").textContent = (useData ? `Course data, ${S.int(corData.length)} customers. ` : "") + (S.$("cor-out").checked ? `r = ${r.toFixed(2)} with the outlier (r = ${r0.toFixed(2)} without it).` : `Sample correlation r = ${r.toFixed(2)}.`);
   const svg = S.svg(S.$("cor-plot"), 640, 300, "Scatter plot of visits and spending");
   const f = S.frame(svg, { xmin: Math.min(0, ...x), xmax: Math.max(...x) + 1, ymin: Math.min(0, ...y), ymax: Math.max(...y) + 5, xlabel: "Visits per month", ylabel: "Spending (EUR)" });
-  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v), cy: f.Y(y[i]), r: 4.5, class: (S.$("cor-out").checked && i === x.length - 1) ? "pt alt" : "pt" }));
+  const jit = S.rng(5);
+  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v + (useData ? (jit.unif() - 0.5) * 0.5 : 0)), cy: f.Y(y[i]), r: useData ? 3.5 : 4.5, class: (S.$("cor-out").checked && i === x.length - 1) ? "pt alt" : "pt" }));
 }
 S.bind("cor-form", drawCor);
 </script>

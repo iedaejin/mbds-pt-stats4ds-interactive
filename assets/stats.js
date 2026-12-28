@@ -159,4 +159,17 @@ S.rows = (tbody, rows) => { // rows: array of [label, value, ...]
   const t = S.$(tbody); t.replaceChildren();
   for (const r of rows) { const tr = document.createElement("tr"); r.forEach((c, i) => { const td = document.createElement(i ? "td" : "th"); if (!i) td.scope = "row"; td.textContent = c; if (i) td.className = "value"; tr.append(td); }); t.append(tr); }
 };
+/* ---------- course datasets (docs/data/*.csv) ---------- */
+S.parseCSV = text => { // header row, comma separated, optional double quotes; empty cell = null
+  const lines = text.replace(/\r/g, "").split("\n").filter(l => l !== "");
+  const split = l => { const out = []; let cur = "", q = false;
+    for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { out.push(cur); cur = ""; } else cur += ch; }
+    out.push(cur); return out; };
+  const head = split(lines[0]);
+  return lines.slice(1).map(l => { const v = split(l), row = {};
+    head.forEach((h, i) => { const s = (v[i] ?? "").trim(); row[h] = s === "" || /^na$/i.test(s) ? null : (isNaN(Number(s)) ? s : Number(s)); });
+    return row; });
+};
+S._csv = {};
+S.csv = name => (S._csv[name] ||= fetch("data/" + name).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(S.parseCSV));
 if (typeof module !== "undefined") module.exports = S;

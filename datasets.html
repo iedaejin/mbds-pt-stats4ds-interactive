@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course datasets · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Course datasets: the online retailer</h1>
+<nav aria-label="On this page"><a href="#s01">Session 1</a><a href="#s03">Session 3</a><a href="#s05">Session 5</a><a href="#s07">Session 7</a><a href="#s09">Session 9</a></nav>
+<p>CSV files for jamovi. Download a file, then in jamovi use <strong>File → Open</strong> (or drag the file into the jamovi window). Empty cells are missing values; jamovi reads them as missing. All data are simulated for the course: the retailer, its customers and its numbers are fictional.</p>
+</header>
+
+<section>
+<h2>All files</h2>
+<table class="files" style="max-width:none">
+<thead><tr><th scope="col">File</th><th scope="col">Session</th><th scope="col" class="value">Rows</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="data/s01_customers.csv" download>s01_customers.csv</a></th><td>1</td><td class="value">500</td><td>Descriptive statistics by group, correlation</td></tr>
+<tr><th scope="row"><a href="data/s01_orders.csv" download>s01_orders.csv</a></th><td>1</td><td class="value">1,202</td><td>Data quality: find the problems before computing a KPI</td></tr>
+<tr><th scope="row"><a href="data/s03_simulation.csv" download>s03_simulation.csv</a></th><td>3</td><td class="value">1,000</td><td>Simulation with computed variables</td></tr>
+<tr><th scope="row"><a href="data/s05_satisfaction_survey.csv" download>s05_satisfaction_survey.csv</a></th><td>5 and forum 6</td><td class="value">400</td><td>Confidence intervals for a proportion and a mean</td></tr>
+<tr><th scope="row"><a href="data/s07_ab_test_checkout.csv" download>s07_ab_test_checkout.csv</a></th><td>7</td><td class="value">16,000</td><td>A/B test: χ² test and Welch's t-test</td></tr>
+<tr><th scope="row"><a href="data/s09_channel_sales.csv" download>s09_channel_sales.csv</a></th><td>9</td><td class="value">60</td><td>One-way ANOVA</td></tr>
+<tr><th scope="row"><a href="data/s09_advertising_sales.csv" download>s09_advertising_sales.csv</a></th><td>9</td><td class="value">104</td><td>Regression with numeric and categorical predictors, confounding</td></tr>
+</tbody>
+</table>
+<p class="source">The dataset for the Session 8 forum is posted on Blackboard when the forum opens.</p>
+</section>
+
+<section id="s01" aria-labelledby="s01-h">
+<h2 id="s01-h">Session 1 · Customers and orders</h2>
+<h3><a href="data/s01_customers.csv" download>s01_customers.csv</a></h3>
+<ul>
+<li><code>customer_id</code></li>
+<li><code>age</code> in years (some values are missing)</li>
+<li><code>region</code>: North, South, East, West, Central</li>
+<li><code>segment</code>: New, Regular, Loyal</li>
+<li><code>channel</code>: how the customer first arrived (Email, Search, Social, Direct)</li>
+<li><code>visits_month</code>: website visits per month</li>
+<li><code>spend_month</code>: spending per month in EUR (some values are missing)</li>
+</ul>
+<p><strong>Try in jamovi:</strong> describe <code>spend_month</code> by <code>segment</code>; draw a scatterplot of <code>spend_month</code> against <code>visits_month</code> and compute the correlation. Check the measure type of each variable first.</p>
+<h3><a href="data/s01_orders.csv" download>s01_orders.csv</a></h3>
+<ul>
+<li><code>order_id</code>, <code>customer_id</code></li>
+<li><code>date</code>: October to December 2026</li>
+<li><code>order_value</code> in EUR</li>
+<li><code>items</code>: number of items in the order</li>
+<li><code>device</code>: Desktop, Mobile, Tablet</li>
+</ul>
+<p><strong>Try in jamovi:</strong> this file has data problems on purpose, as real exports do. Find them before you report the average order value. How much does the KPI change once you fix them? <a href="session-01.html#kpi">Interactive example</a>.</p>
+</section>
+
+<section id="s03" aria-labelledby="s03-h">
+<h2 id="s03-h">Session 3 · Simulation frame</h2>
+<h3><a href="data/s03_simulation.csv" download>s03_simulation.csv</a></h3>
+<p>One column, <code>day</code> (1 to 1,000). It is an empty frame: you create the random values in jamovi with <strong>computed variables</strong>, for example</p>
+<ul>
+<li><code>demand = NORM(500, 80)</code>: daily demand</li>
+<li><code>over650 = IF(demand &gt; 650, 1, 0)</code>: days when demand is above stock</li>
+<li><code>converted = IF(UNIF(0, 1) &lt; 0.03, 1, 0)</code>: one visitor with a 3% conversion rate</li>
+</ul>
+<p>jamovi has no random seed, so each student gets slightly different numbers. Compare yours with the exact values in the <a href="session-03.html#norm">normal calculator</a>.</p>
+</section>
+
+<section id="s05" aria-labelledby="s05-h">
+<h2 id="s05-h">Session 5 · Customer satisfaction survey</h2>
+<h3><a href="data/s05_satisfaction_survey.csv" download>s05_satisfaction_survey.csv</a></h3>
+<ul>
+<li><code>respondent_id</code></li>
+<li><code>rating</code>: satisfaction from 1 to 10</li>
+<li><code>satisfied</code>: yes if the rating is 7 or more</li>
+<li><code>segment</code>, <code>device</code></li>
+</ul>
+<p><strong>Try in jamovi:</strong> a 95% confidence interval for the mean rating (Descriptives) and for the share of satisfied customers (Frequencies → 2 Outcomes). Then compare segments. <a href="session-05.html#ci">Interactive example</a>.</p>
+</section>
+
+<section id="s07" aria-labelledby="s07-h">
+<h2 id="s07-h">Session 7 · A/B test of the checkout page</h2>
+<h3><a href="data/s07_ab_test_checkout.csv" download>s07_ab_test_checkout.csv</a></h3>
+<ul>
+<li><code>visitor_id</code></li>
+<li><code>day</code>: 1 to 14</li>
+<li><code>device</code></li>
+<li><code>version</code>: A = current checkout, B = new checkout</li>
+<li><code>converted</code>: yes or no</li>
+<li><code>revenue</code>: EUR spent by the visitor (0 if no purchase)</li>
+</ul>
+<p><strong>Try in jamovi:</strong> a contingency table of <code>version</code> × <code>converted</code> with a χ² test, and an independent-samples t-test (Welch) of <code>revenue</code> by <code>version</code>. jamovi reports differences as A − B. <a href="session-07.html#ab">Interactive example</a>.</p>
+</section>
+
+<section id="s09" aria-labelledby="s09-h">
+<h2 id="s09-h">Session 9 · Channel and advertising sales</h2>
+<h3><a href="data/s09_channel_sales.csv" download>s09_channel_sales.csv</a></h3>
+<ul>
+<li><code>week</code>: 1 to 20</li>
+<li><code>channel</code>: Email, Search, Social</li>
+<li><code>sales</code>: weekly sales from that channel, in k EUR</li>
+</ul>
+<p><strong>Try in jamovi:</strong> one-way ANOVA of <code>sales</code> by <code>channel</code> with Tukey post-hoc tests. <a href="session-09.html#anova">Interactive example</a>.</p>
+<h3><a href="data/s09_advertising_sales.csv" download>s09_advertising_sales.csv</a></h3>
+<ul>
+<li><code>week</code>: 1 to 104; <code>year</code></li>
+<li><code>season</code>: high (September to December) or normal</li>
+<li><code>ad_spend</code>: advertising spend in k EUR</li>
+<li><code>discount_pct</code>: average price discount (set it to Continuous in jamovi)</li>
+<li><code>sales</code>: weekly sales in k EUR</li>
+</ul>
+<p><strong>Try in jamovi:</strong> regress <code>sales</code> on <code>ad_spend</code>, then add <code>season</code> (as a Factor) and <code>discount_pct</code>. Why does the advertising slope change? <a href="session-09.html#conf">Interactive example</a>.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
+</main></body>
+</html>

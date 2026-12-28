@@ -11,19 +11,21 @@
 <header>
 <p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
 <h1>Session 9 · Introduction to statistical modelling</h1>
-<nav aria-label="On this page"><a href="#anova">ANOVA as a model</a><a href="#conf">Confounding</a></nav>
+<nav aria-label="On this page"><a href="#anova">ANOVA as a model</a><a href="#conf">Confounding</a><a href="datasets.html#s09">Datasets</a></nav>
+<p class="data">Data for jamovi: <a href="data/s09_channel_sales.csv" download>s09_channel_sales.csv</a> and <a href="data/s09_advertising_sales.csv" download>s09_advertising_sales.csv</a> (<a href="datasets.html#s09">variables</a>).</p>
 </header>
 
 <section id="anova" aria-labelledby="anova-h">
 <h2 id="anova-h">1. One-way ANOVA is a regression with group indicators</h2>
 <p class="prompt">Make the three channel means equal. What happens to F, p and R²? Then keep the means apart but increase the noise.</p>
 <div class="controls" id="anova-form">
-<label>Mean sales, Email (k EUR)<input type="number" id="m1" value="52" step="1"></label>
-<label>Mean sales, Search<input type="number" id="m2" value="61" step="1"></label>
-<label>Mean sales, Social<input type="number" id="m3" value="47" step="1"></label>
-<label>Noise SD (k EUR)<input type="number" id="sd" value="8" min="0.5" max="50" step="0.5"></label>
+<label>Mean sales, Email (k EUR)<input type="number" id="m1" value="51.6" step="0.1"></label>
+<label>Mean sales, Search<input type="number" id="m2" value="58.3" step="0.1"></label>
+<label>Mean sales, Social<input type="number" id="m3" value="46.5" step="0.1"></label>
+<label>Noise SD (k EUR)<input type="number" id="sd" value="8.4" min="0.5" max="50" step="0.5"></label>
 <label>Weeks per channel<input type="number" id="ng" value="20" min="3" max="200" step="1"></label>
 <button type="button" id="anova-new" class="secondary">New sample</button>
+<label class="check"><input type="checkbox" id="anova-data"> Use the course data (<code>s09_channel_sales.csv</code>)</label>
 </div>
 <output id="anova-out" aria-live="polite"></output>
 <div class="grid">
@@ -31,7 +33,7 @@
 <table><thead><tr><th scope="col">Regression (Email = reference)</th><th scope="col" class="value">Estimate</th></tr></thead><tbody id="reg-table"></tbody></table>
 </div>
 <div id="anova-plot"></div>
-<p class="source">The regression with two 0/1 indicators (Search, Social) gives the same F test and the same R² as the one-way ANOVA.</p>
+<p class="source">The starting values are the channel means and the noise of <code>s09_channel_sales.csv</code> (20 weeks per channel). Tick "Use the course data" to analyse the file itself. The regression with two 0/1 indicators (Search, Social) gives the same F test and the same R² as the one-way ANOVA.</p>
 </section>
 
 <section id="conf" aria-labelledby="conf-h">
@@ -43,14 +45,15 @@
 <label>Extra advertising in high season (k EUR)<input type="number" id="adseas" value="15" min="0" max="50" step="1"></label>
 <label class="check"><input type="checkbox" id="ctrl"> Control for season (multiple regression)</label>
 <button type="button" id="conf-new" class="secondary">New sample</button>
+<label class="check"><input type="checkbox" id="conf-data"> Use the course data (<code>s09_advertising_sales.csv</code>)</label>
 </div>
 <output id="conf-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col">Model</th><th scope="col" class="value">Slope for advertising</th></tr></thead><tbody id="conf-table"></tbody></table>
 <div id="conf-plot"></div>
-<p class="source">Simulated: 52 weeks, 16 of them high season (blue: normal weeks, orange: high season). Green line: simple regression. Dashed lines: multiple regression, one per season.</p>
+<p class="source">Simulated: 52 weeks, 16 of them high season. With the course data: the 104 weeks of <code>s09_advertising_sales.csv</code> (32 in high season); the multiple regression also includes <code>discount_pct</code>, as in the slides. Blue: normal weeks, orange: high season. Green line: simple regression. Dashed lines: multiple regression, one per season.</p>
 </section>
 
-<footer>Statistics for Data Science · MBDS Part-Time · <a href="index.html">All sessions</a></footer>
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
 </main>
 <script>
 "use strict";
@@ -65,16 +68,27 @@ function ols(X, y) {
 
 let aSeed = 4;
 S.$("anova-new").addEventListener("click", () => { aSeed++; runAnova(); });
+let anovaData = null;
 function runAnova() {
-  if (!S.valid(["m1", "m2", "m3", "sd", "ng"])) { S.$("anova-out").textContent = "Enter values within the allowed range."; return; }
-  const mu = [S.num("m1"), S.num("m2"), S.num("m3")], sd = S.num("sd"), n = S.num("ng"), g = S.rng(aSeed), names = ["Email", "Search", "Social"];
+  const useData = S.$("anova-data").checked, names = ["Email", "Search", "Social"];
+  ["m1", "m2", "m3", "sd", "ng", "anova-new"].forEach(id => { S.$(id).disabled = useData; });
+  if (useData && !anovaData) {
+    S.$("anova-out").textContent = "Loading s09_channel_sales.csv ...";
+    S.csv("s09_channel_sales.csv").then(d => { anovaData = d.filter(r => r.sales !== null && names.includes(r.channel)); runAnova(); })
+      .catch(() => { S.$("anova-out").textContent = "Could not load the file. Download it from the Datasets page."; });
+    return;
+  }
+  if (!useData && !S.valid(["m1", "m2", "m3", "sd", "ng"])) { S.$("anova-out").textContent = "Enter values within the allowed range."; return; }
   const y = [], grp = [];
-  for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { y.push(g.norm(mu[j], sd)); grp.push(j); }
+  if (useData) anovaData.forEach(r => { y.push(r.sales); grp.push(names.indexOf(r.channel)); });
+  else { const mu = [S.num("m1"), S.num("m2"), S.num("m3")], sd = S.num("sd"), n = S.num("ng"), g = S.rng(aSeed);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { y.push(g.norm(mu[j], sd)); grp.push(j); } }
+  const nj = [0, 1, 2].map(j => grp.filter(v => v === j).length);
   const gm = [0, 1, 2].map(j => S.mean(y.filter((_, i) => grp[i] === j))), m = S.mean(y);
-  const ssb = S.sum(gm.map(v => n * (v - m) ** 2)), ssw = S.sum(y.map((v, i) => (v - gm[grp[i]]) ** 2)), N = 3 * n;
+  const ssb = S.sum(gm.map((v, j) => nj[j] * (v - m) ** 2)), ssw = S.sum(y.map((v, i) => (v - gm[grp[i]]) ** 2)), N = y.length;
   const F = (ssb / 2) / (ssw / (N - 3)), p = S.fPval(F, 2, N - 3), r2 = ssb / (ssb + ssw);
   const b = ols(y.map((_, i) => [1, grp[i] === 1 ? 1 : 0, grp[i] === 2 ? 1 : 0]), y);
-  S.$("anova-out").textContent = `F(2, ${N - 3}) = ${S.fmt(F, 2)}, ${S.pTxt(p)}, R² = ${S.fmt(r2, 3)}.` + (p < 0.05 ? " At least one channel mean differs." : " No clear difference between channels.");
+  S.$("anova-out").textContent = (useData ? "Course data. " : "") + `F(2, ${N - 3}) = ${S.fmt(F, 2)}, ${S.pTxt(p)}, R² = ${S.fmt(r2, 3)}.` + (p < 0.05 ? " At least one channel mean differs." : " No clear difference between channels.");
   S.rows("anova-table", [["Between-groups SS", S.fmt(ssb, 1)], ["Within-groups SS", S.fmt(ssw, 1)], ["F", S.fmt(F, 2)], ["p-value", S.pval(p)], ["R²", S.fmt(r2, 3)]]);
   S.rows("reg-table", [["Intercept = Email mean", S.fmt(b[0], 2)], ["Search − Email", S.fmt(b[1], 2)], ["Social − Email", S.fmt(b[2], 2)], ["Check: group means", gm.map(v => S.fmt(v, 1)).join(" / ")]]);
   const lo = Math.min(...y) - 3, hi = Math.max(...y) + 3, svg = S.svg(S.$("anova-plot"), 640, 260, "Weekly sales by channel");
@@ -88,13 +102,32 @@ S.bind("anova-form", runAnova);
 
 let cSeed = 8;
 S.$("conf-new").addEventListener("click", () => { cSeed++; runConf(); });
+let confData = null;
 function runConf() {
-  if (!S.valid(["beta", "seas", "adseas"])) { S.$("conf-out").textContent = "Enter values within the allowed range."; return; }
-  const beta = S.num("beta"), se = S.num("seas"), as = S.num("adseas"), g = S.rng(cSeed), ad = [], y = [], hs = [];
-  for (let w = 0; w < 52; w++) { const h = w >= 36 ? 1 : 0, a = 10 + as * h + g.norm(0, 4); hs.push(h); ad.push(a); y.push(40 + beta * a + se * h + g.norm(0, 5)); }
-  const b1 = ols(ad.map(a => [1, a]), y), b2 = ols(ad.map((a, i) => [1, a, hs[i]]), y), ctrl = S.$("ctrl").checked;
-  S.$("conf-out").textContent = ctrl ? `With season in the model, the slope is ${S.fmt(b2[1], 2)} (true effect ${S.fmt(beta, 2)}).` : `Simple regression slope: ${S.fmt(b1[1], 2)} k EUR of sales per 1 k EUR of advertising (true effect ${S.fmt(beta, 2)}).`;
-  S.rows("conf-table", [["sales ~ advertising", S.fmt(b1[1], 2)], ["sales ~ advertising + season", ctrl ? S.fmt(b2[1], 2) : "tick the box to show"], ["True effect (simulation)", S.fmt(beta, 2)]]);
+  const useData = S.$("conf-data").checked;
+  ["beta", "seas", "adseas", "conf-new"].forEach(id => { S.$(id).disabled = useData; });
+  if (useData && !confData) {
+    S.$("conf-out").textContent = "Loading s09_advertising_sales.csv ...";
+    S.csv("s09_advertising_sales.csv").then(d => { confData = d.filter(r => r.sales !== null && r.ad_spend !== null && r.discount_pct !== null); runConf(); })
+      .catch(() => { S.$("conf-out").textContent = "Could not load the file. Download it from the Datasets page."; });
+    return;
+  }
+  if (!useData && !S.valid(["beta", "seas", "adseas"])) { S.$("conf-out").textContent = "Enter values within the allowed range."; return; }
+  const ad = [], y = [], hs = [], disc = [];
+  let beta = NaN;
+  if (useData) confData.forEach(r => { ad.push(r.ad_spend); y.push(r.sales); hs.push(r.season === "high" ? 1 : 0); disc.push(r.discount_pct); });
+  else { beta = S.num("beta"); const se = S.num("seas"), as = S.num("adseas"), g = S.rng(cSeed);
+    for (let w = 0; w < 52; w++) { const h = w >= 36 ? 1 : 0, a = 10 + as * h + g.norm(0, 4); hs.push(h); ad.push(a); y.push(40 + beta * a + se * h + g.norm(0, 5)); } }
+  const ctrl = S.$("ctrl").checked, b1 = ols(ad.map(a => [1, a]), y), b2s = ols(ad.map((a, i) => [1, a, hs[i]]), y);
+  /* with the course data the multiple regression also holds discount fixed (at its mean, for the lines) */
+  const b3 = useData ? ols(ad.map((a, i) => [1, a, hs[i], disc[i]]), y) : null;
+  const b2 = useData ? [b3[0] + b3[3] * S.mean(disc), b3[1], b3[2]] : b2s;
+  if (useData) S.$("conf-out").textContent = ctrl ? `Holding season and discount fixed, the slope drops to ${S.fmt(b3[1], 2)}.` : `Course data, simple regression slope: ${S.fmt(b1[1], 2)} k EUR of sales per 1 k EUR of advertising.`;
+  else S.$("conf-out").textContent = ctrl ? `With season in the model, the slope is ${S.fmt(b2[1], 2)} (true effect ${S.fmt(beta, 2)}).` : `Simple regression slope: ${S.fmt(b1[1], 2)} k EUR of sales per 1 k EUR of advertising (true effect ${S.fmt(beta, 2)}).`;
+  const hide = "tick the box to show";
+  S.rows("conf-table", useData
+    ? [["sales ~ advertising", S.fmt(b1[1], 2)], ["sales ~ advertising + season", ctrl ? S.fmt(b2s[1], 2) : hide], ["sales ~ advertising + season + discount", ctrl ? S.fmt(b3[1], 2) : hide], ["True effect", "unknown (real data)"]]
+    : [["sales ~ advertising", S.fmt(b1[1], 2)], ["sales ~ advertising + season", ctrl ? S.fmt(b2[1], 2) : hide], ["True effect (simulation)", S.fmt(beta, 2)]]);
   const xlo = Math.min(...ad) - 2, xhi = Math.max(...ad) + 2;
   const ends = [b1[0] + b1[1] * xlo, b1[0] + b1[1] * xhi, ...(ctrl ? [0, 1].flatMap(h => [b2[0] + b2[2] * h + b2[1] * xlo, b2[0] + b2[2] * h + b2[1] * xhi]) : [])];
   const ylo = Math.min(...y, ...ends) - 5, yhi = Math.max(...y, ...ends) + 5;

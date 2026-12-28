@@ -47,3 +47,5 @@ footer{margin-top:2rem;font-size:.875rem;color:#434445}
 fieldset{border:1px solid #d6dde4;padding:.5rem .8rem;margin:0}
 legend{font-weight:650}
 code{font-size:.95em}
+p.data{margin:.75rem 0 0;font-size:.95rem}
+.files td,.files th{vertical-align:top}
