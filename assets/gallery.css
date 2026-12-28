@@ -39,6 +39,7 @@ svg .fit{stroke:#006e26;stroke-width:3}
 svg .fit2{stroke:#e07000;stroke-width:3;stroke-dasharray:7 4}
 svg .pt{fill:#1f4e9c;fill-opacity:.6}
 svg .pt.alt{fill:#e07000;fill-opacity:.7}
+svg .pt.g3{fill:#006e26;fill-opacity:.6}
 svg .ci{stroke:#1f4e9c;stroke-width:2.5}
 svg .ci.miss{stroke:#c00000}
 svg .shade{fill:#47bfff;fill-opacity:.45}

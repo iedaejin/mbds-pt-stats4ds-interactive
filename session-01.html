@@ -11,7 +11,7 @@
 <header>
 <p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
 <h1>Session 1 · Data, variability and exploratory data analysis</h1>
-<nav aria-label="On this page"><a href="#kpi">One wrong value</a><a href="#cor">Correlation</a><a href="datasets.html#s01">Datasets</a></nav>
+<nav aria-label="On this page"><a href="#kpi">One wrong value</a><a href="#out">Outlier rules</a><a href="#miss">Missing values</a><a href="#cor">Correlation</a><a href="datasets.html#s01">Datasets</a></nav>
 <p class="data">Data for jamovi: <a href="data/s01_orders.csv" download>s01_orders.csv</a> and <a href="data/s01_customers.csv" download>s01_customers.csv</a> (<a href="datasets.html#s01">variables</a>).</p>
 </header>
 
@@ -30,22 +30,55 @@
 <output id="kpi-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col">Statistic</th><th scope="col" class="value">Value</th></tr></thead><tbody id="kpi-table"></tbody></table>
 <div id="kpi-plot"></div>
-<p class="source">The 10 orders are the numbers on the Session 1 slide "How Data Problems Change a KPI". The course file <code>s01_orders.csv</code> has more problems than the ones you can remove here: open it in jamovi and find them all before you report the average order value. Quartiles use the same rule as jamovi and Excel (QUARTILE.INC).</p>
+<p class="source">The 10 orders are a small made-up example: eight normal orders, one test order of 9,999 EUR and one missing value. The course file <code>s01_orders.csv</code> has more problems than the ones you can remove here (a test order, a refund booked as an order, two duplicated rows and 30 missing values): open it in jamovi and find them all before you report the average order value. Study notes: Session 1, Section 7 (Data Quality and Missing Data). Quartiles use the same rule as jamovi and Excel (QUARTILE.INC).</p>
+</section>
+
+<section id="out" aria-labelledby="out-h">
+<h2 id="out-h">2. Outlier rules: z-scores or IQR fences?</h2>
+<p class="prompt">Guess first: with eight orders and one of 215 EUR, which rule flags the large order, |z| &gt; 2 or the 1.5 × IQR fences? Then load the cleaned course orders: how many orders does each rule flag, and are they errors?</p>
+<div class="controls" id="out-form">
+<label style="flex:1 1 100%"><span>Values, separated by commas</span>
+<textarea id="out-data">24, 31, 36, 40, 45, 52, 61, 215</textarea></label>
+<label>z rule: flag if |z| &gt;<select id="out-z"><option value="2" selected>2</option><option value="3">3</option></select></label>
+<button type="button" id="out-load" class="secondary">Load the cleaned course orders (1,168 values)</button>
+<button type="button" id="out-reset" class="secondary">Back to the 8 orders</button>
+</div>
+<output id="out-res" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Statistic</th><th scope="col" class="value">Value</th></tr></thead><tbody id="out-table"></tbody></table>
+<div id="out-plot"></div>
+<p class="source">Green lines: the 1.5 × IQR fences. Orange dashed lines: mean ± z × SD. The cleaned course orders exclude the test order, the refund, the two duplicated rows and the 30 missing values of <code>s01_orders.csv</code>. A flagged value is a value to <em>check</em>, not to delete: large real orders are normal in right-skewed data. Study notes: Session 1, Section 6 (Outlier Detection and Handling). Quartiles use the same rule as jamovi and Excel (QUARTILE.INC), so they can differ a little from a hand calculation with the median of each half.</p>
+</section>
+
+<section id="miss" aria-labelledby="miss-h">
+<h2 id="miss-h">3. Missing values: remove, zero or mean?</h2>
+<p class="prompt">Before you start: if the 30 orders without a recorded value were mostly <em>large</em> orders, would the mean of the recorded orders be too high or too low?</p>
+<div class="controls" id="miss-form">
+<label>Handle the 30 missing values by<select id="miss-method">
+<option value="remove" selected>removing them (and reporting how many)</option>
+<option value="zero">replacing them by 0</option>
+<option value="mean">replacing them by the mean</option></select></label>
+<label>Suppose the missing orders were really worth on average (EUR)<input type="number" id="miss-true" value="50" min="0" max="500" step="1"></label>
+</div>
+<output id="miss-res" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th></tr></thead><tbody id="miss-table"></tbody></table>
+<table><thead><tr><th scope="col">Device</th><th scope="col" class="value">Orders</th><th scope="col" class="value">Missing</th><th scope="col" class="value">Share missing</th></tr></thead><tbody id="miss-dev"></tbody></table>
+<p class="source">Data: the 1,198 sales orders of <code>s01_orders.csv</code> after removing the test order, the refund and the duplicates. The true value of a missing order is unknown; the second input lets you see what happens if the missing orders were larger or smaller than the others (values missing <em>for a reason</em>). A missing value is not a zero. Study notes: Session 1, Section 7.3 (Missing Data).</p>
 </section>
 
 <section id="cor" aria-labelledby="cor-h">
-<h2 id="cor-h">2. Correlation: strength, sign and one outlier</h2>
+<h2 id="cor-h">4. Correlation: strength, sign and one outlier</h2>
 <p class="prompt">Set a strength, look at the cloud of points, then add one outlier. How much does <i>r</i> change?</p>
 <div class="controls" id="cor-form">
 <label>True correlation <span id="cor-rho-v"></span><input type="range" id="cor-rho" min="-1" max="1" step="0.05" value="0.6"></label>
 <label>Customers (n)<input type="number" id="cor-n" value="60" min="5" max="500" step="1"></label>
 <label class="check"><input type="checkbox" id="cor-data"> Use the course data (<code>s01_customers.csv</code>)</label>
 <label class="check"><input type="checkbox" id="cor-out"> Add one outlier</label>
+<label class="check"><input type="checkbox" id="cor-seg"> Colour by segment (course data)</label>
 <button type="button" id="cor-new" class="secondary">New sample</button>
 </div>
 <output id="cor-res" aria-live="polite"></output>
 <div id="cor-plot"></div>
-<p class="source">Simulated data: website visits per month (x) and spending per month (y). With the course data you see the 494 customers of <code>s01_customers.csv</code> with both values (6 have a missing spend). Correlation measures a linear relation; it does not prove causation.</p>
+<p class="source">Simulated data: website visits per month (x) and spending per month (y). With the course data you see the 494 customers of <code>s01_customers.csv</code> with both values (6 have a missing spend). Correlation measures a linear relation; it does not prove causation. With <em>Colour by segment</em> you see that Loyal customers both visit more and spend more: part of the overall correlation comes from the differences between segments. Study notes: Session 1, Section 8 (Association and Correlation).</p>
 </section>
 
 <footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
@@ -91,7 +124,71 @@ S.$("kpi-load").addEventListener("click", () => {
 });
 S.$("kpi-reset").addEventListener("click", () => { S.$("kpi-data").value = kpiDefault; S.$("kpi-data").dispatchEvent(new Event("input", { bubbles: true })); });
 
-/* 2. Correlation */
+/* 2. Outlier rules */
+const outDefault = S.$("out-data").value;
+let cleanOrders = null;
+function loadClean() {
+  if (cleanOrders) return Promise.resolve(cleanOrders);
+  return S.csv("s01_orders.csv").then(d => {
+    const seen = new Set();
+    cleanOrders = d.filter(r => { if (seen.has(r.order_id)) return false; seen.add(r.order_id); return r.customer_id !== "TEST" && (r.order_value === null || r.order_value >= 0); });
+    return cleanOrders;
+  });
+}
+S.bind("out-form", () => {
+  const x = S.$("out-data").value.split(/[,;\s]+/).filter(t => t !== "" && !isNaN(Number(t))).map(Number);
+  if (x.length < 4) { S.$("out-res").textContent = "Enter at least four numbers."; S.rows("out-table", []); S.$("out-plot").replaceChildren(); return; }
+  const k = Number(S.$("out-z").value), m = S.mean(x), sd = S.sd(x), q1 = S.quantile(x, 0.25), q3 = S.quantile(x, 0.75), iqr = q3 - q1;
+  const lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr, zlo = m - k * sd, zhi = m + k * sd;
+  const byIqr = x.filter(v => v < lo || v > hi), byZ = x.filter(v => Math.abs((v - m) / sd) > k);
+  const list = a => a.length === 0 ? "none" : a.length <= 8 ? [...a].sort((u, v) => u - v).map(v => S.fmt(v, 0)).join(", ") : `${S.int(a.length)} values`;
+  S.$("out-res").textContent = `IQR fences flag ${list(byIqr)}; |z| > ${k} flags ${list(byZ)}.`;
+  S.rows("out-table", [["Values (n)", S.int(x.length)], ["Mean / SD", `${S.fmt(m, 2)} / ${S.fmt(sd, 2)}`], ["Q1 / Q3 / IQR", `${S.fmt(q1, 2)} / ${S.fmt(q3, 2)} / ${S.fmt(iqr, 2)}`],
+    ["IQR fences", `${S.fmt(lo, 1)} to ${S.fmt(hi, 1)}`], [`Mean ± ${k} SD`, `${S.fmt(zlo, 1)} to ${S.fmt(zhi, 1)}`],
+    ["Flagged by the IQR fences", S.int(byIqr.length)], [`Flagged by |z| > ${k}`, S.int(byZ.length)]]);
+  const xmin = Math.min(...x, lo, zlo), xmax = Math.max(...x, hi, zhi), pad = (xmax - xmin) * 0.04 || 1;
+  const svg = S.svg(S.$("out-plot"), 640, 170, "Dot plot with IQR fences and z limits");
+  const f = S.frame(svg, { xmin: xmin - pad, xmax: xmax + pad, ymin: 0, ymax: 1, xlabel: "Value" });
+  const big = x.length > 60;
+  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v), cy: f.Y(big ? 0.12 + 0.6 * ((i * 0.618) % 1) : 0.35 + 0.08 * (i % 3)), r: big ? 2.5 : 6, class: (v < lo || v > hi) ? "pt alt" : "pt" }));
+  for (const [v, cls, lab] of [[lo, "fit", "fence"], [hi, "fit", "fence"], [zlo, "fit2", `−${k} SD`], [zhi, "fit2", `+${k} SD`]]) {
+    S.add(svg, "line", { x1: f.X(v), x2: f.X(v), y1: f.Y(0), y2: f.Y(0.95), class: cls });
+    S.add(svg, "text", { x: f.X(v) + 4, y: f.Y(cls === "fit" ? 0.9 : 0.8), class: "lab" }, lab);
+  }
+});
+S.$("out-load").addEventListener("click", () => {
+  S.$("out-res").textContent = "Loading s01_orders.csv ...";
+  loadClean().then(d => {
+    S.$("out-data").value = d.filter(r => r.order_value !== null).map(r => r.order_value).join(", ");
+    S.$("out-data").dispatchEvent(new Event("input", { bubbles: true }));
+  }).catch(() => { S.$("out-res").textContent = "Could not load the file. Download it from the Datasets page."; });
+});
+S.$("out-reset").addEventListener("click", () => { S.$("out-data").value = outDefault; S.$("out-data").dispatchEvent(new Event("input", { bubbles: true })); });
+
+/* 3. Missing values */
+function drawMiss() {
+  if (!cleanOrders) {
+    S.$("miss-res").textContent = "Loading s01_orders.csv ...";
+    loadClean().then(drawMiss).catch(() => { S.$("miss-res").textContent = "Could not load the file. Download it from the Datasets page."; });
+    return;
+  }
+  if (!S.valid(["miss-true"])) { S.$("miss-res").textContent = "Enter a value between 0 and 500."; return; }
+  const rec = cleanOrders.filter(r => r.order_value !== null).map(r => r.order_value), nMiss = cleanOrders.length - rec.length;
+  const mRec = S.mean(rec), method = S.$("miss-method").value, t = S.num("miss-true");
+  const used = method === "remove" ? rec : rec.concat(new Array(nMiss).fill(method === "zero" ? 0 : mRec));
+  const trueMean = (S.sum(rec) + nMiss * t) / cleanOrders.length, est = S.mean(used), gap = est - trueMean;
+  const label = { remove: "Removing the missing rows", zero: "Replacing them by 0", mean: "Replacing them by the mean" }[method];
+  S.$("miss-res").textContent = `${label}: mean ${S.fmt(est, 2)} EUR. If the missing orders were worth ${S.fmt(t, 0)} EUR on average, the true mean would be ${S.fmt(trueMean, 2)} EUR, so the estimate is ${Math.abs(gap) < 0.05 ? "about right" : (gap > 0 ? "too high" : "too low") + " by " + S.fmt(Math.abs(gap), 2) + " EUR"}.`;
+  S.rows("miss-table", [["Sales orders (rows)", S.int(cleanOrders.length)], ["Missing order values", `${S.int(nMiss)} (${S.pct(nMiss / cleanOrders.length)})`],
+    ["Values used for the mean", S.int(used.length)], ["Mean (EUR)", S.fmt(est, 2)], ["Median (EUR)", S.fmt(S.median(used), 2)], ["Standard deviation (EUR)", S.fmt(S.sd(used), 2)],
+    ["True mean if missing orders averaged the value above (EUR)", S.fmt(trueMean, 2)]]);
+  const dev = {};
+  for (const r of cleanOrders) { const d = dev[r.device] ||= [0, 0]; d[0]++; if (r.order_value === null) d[1]++; }
+  S.rows("miss-dev", Object.keys(dev).sort().map(k => [k, S.int(dev[k][0]), S.int(dev[k][1]), S.pct(dev[k][1] / dev[k][0])]));
+}
+S.bind("miss-form", drawMiss);
+
+/* 4. Correlation */
 let corData = null;
 let corSeed = 11;
 S.$("cor-new").addEventListener("click", () => { corSeed++; drawCor(); });
@@ -112,11 +209,15 @@ function drawCor() {
   const r0 = S.cor(x, y);
   if (S.$("cor-out").checked) { x.push(25); y.push(rho >= 0 ? 0 : 160); }
   const r = S.cor(x, y);
-  S.$("cor-res").textContent = (useData ? `Course data, ${S.int(corData.length)} customers. ` : "") + (S.$("cor-out").checked ? `r = ${r.toFixed(2)} with the outlier (r = ${r0.toFixed(2)} without it).` : `Sample correlation r = ${r.toFixed(2)}.`);
+  const seg = useData && S.$("cor-seg").checked;
+  S.$("cor-seg").disabled = !useData;
+  let segTxt = "";
+  if (seg) segTxt = " Within segments: " + ["New", "Regular", "Loyal"].map(g => { const d = corData.filter(q => q.segment === g); return `${g} r = ${S.cor(d.map(q => q.visits_month), d.map(q => q.spend_month)).toFixed(2)}`; }).join(", ") + ". Blue = New, green = Regular, orange = Loyal.";
+  S.$("cor-res").textContent = (useData ? `Course data, ${S.int(corData.length)} customers. ` : "") + (S.$("cor-out").checked ? `r = ${r.toFixed(2)} with the outlier (r = ${r0.toFixed(2)} without it).` : `Sample correlation r = ${r.toFixed(2)}.`) + segTxt;
   const svg = S.svg(S.$("cor-plot"), 640, 300, "Scatter plot of visits and spending");
   const f = S.frame(svg, { xmin: Math.min(0, ...x), xmax: Math.max(...x) + 1, ymin: Math.min(0, ...y), ymax: Math.max(...y) + 5, xlabel: "Visits per month", ylabel: "Spending (EUR)" });
   const jit = S.rng(5);
-  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v + (useData ? (jit.unif() - 0.5) * 0.5 : 0)), cy: f.Y(y[i]), r: useData ? 3.5 : 4.5, class: (S.$("cor-out").checked && i === x.length - 1) ? "pt alt" : "pt" }));
+  x.forEach((v, i) => S.add(svg, "circle", { cx: f.X(v + (useData ? (jit.unif() - 0.5) * 0.5 : 0)), cy: f.Y(y[i]), r: useData ? 3.5 : 4.5, class: (S.$("cor-out").checked && i === x.length - 1) ? "pt alt" : seg && i < corData.length ? ({ New: "pt", Regular: "pt g3", Loyal: "pt alt" }[corData[i].segment] || "pt") : "pt" }));
 }
 S.bind("cor-form", drawCor);
 </script>

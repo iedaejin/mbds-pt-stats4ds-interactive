@@ -11,7 +11,7 @@
 <header>
 <p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
 <h1>Session 3 · Probability distributions, sampling and simulation</h1>
-<nav aria-label="On this page"><a href="#binom">Binomial</a><a href="#norm">Normal</a><a href="#mc">Monte Carlo</a><a href="#clt">Central Limit Theorem</a><a href="datasets.html#s03">Datasets</a></nav>
+<nav aria-label="On this page"><a href="#binom">Binomial</a><a href="#norm">Normal</a><a href="#mc">Monte Carlo</a><a href="#clt">Central Limit Theorem</a><a href="#qq">Is it normal?</a><a href="datasets.html#s03">Datasets</a></nav>
 <p class="data">Data for jamovi: <a href="data/s03_simulation.csv" download>s03_simulation.csv</a>, an empty frame of 1,000 days for the simulation with computed variables (<a href="datasets.html#s03">how to use it</a>).</p>
 </header>
 
@@ -26,6 +26,7 @@
 <output id="b-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col">Probability</th><th scope="col" class="value">Value</th><th scope="col">Excel</th></tr></thead><tbody id="b-table"></tbody></table>
 <div id="b-plot"></div>
+<p class="source">Excel: =BINOM.DIST(k, n, p, TRUE) gives P(X ≤ k); for P(X ≥ k) use 1 − BINOM.DIST(k − 1, n, p, TRUE). Study notes: Session 3, Section 4.1.</p>
 </section>
 
 <section id="norm" aria-labelledby="norm-h">
@@ -40,6 +41,7 @@
 <output id="n-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th><th scope="col">Excel</th></tr></thead><tbody id="n-table"></tbody></table>
 <div id="n-plot"></div>
+<p class="source">Excel: =NORM.DIST(x, μ, σ, TRUE) gives P(X ≤ x) and =NORM.INV(p, μ, σ) gives the quantile; both take the standard deviation σ. Study notes: Session 3, Section 4.2.</p>
 </section>
 
 <section id="mc" aria-labelledby="mc-h">
@@ -54,7 +56,7 @@
 <output id="mc-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col"></th><th scope="col" class="value">Value</th></tr></thead><tbody id="mc-table"></tbody></table>
 <div id="mc-plot"></div>
-<p class="source">In Excel, one visitor is =IF(RAND()&lt;p, 1, 0); this page repeats that n times per sample.</p>
+<p class="source">In Excel, one visitor is =IF(RAND()&lt;p, 1, 0); this page repeats that n times per sample. The standard deviation of the simulated rates is the standard error, √(p(1−p)/n). Study notes: Session 3, Sections 5.2–5.3 (Monte Carlo simulation, standard error).</p>
 </section>
 
 <section id="clt" aria-labelledby="clt-h">
@@ -66,7 +68,25 @@
 </div>
 <output id="clt-out" aria-live="polite"></output>
 <div id="clt-plot"></div>
-<p class="source">Order values are simulated from a log-normal distribution with mean about 50 EUR and SD about 33 EUR. 3,000 samples. Orange curve: the normal curve with mean μ and SE = σ/√n.</p>
+<p class="source">Order values are simulated from a log-normal distribution with mean about 50 EUR and SD about 33 EUR. 3,000 samples. Orange curve: the normal curve with mean μ and SE = σ/√n. The Session 3 Excel template (sheet <em>CLT</em>) starts with n = 5 (SE ≈ 14.8 EUR); with n = 30 the SE is about 6 EUR. Study notes: Session 3, Section 5.4.</p>
+</section>
+
+<section id="qq" aria-labelledby="qq-h">
+<h2 id="qq-h">5. Is it normal? Histogram and Q–Q plot</h2>
+<p class="prompt">Guess first: is monthly spending close to normal? And age? Then compare the share of customers above a value in the data with the share a normal model predicts.</p>
+<div class="controls" id="qq-form">
+<label>Data<select id="qq-var">
+<option value="spend" selected>Monthly spending, s01_customers.csv</option>
+<option value="age">Age, s01_customers.csv</option>
+<option value="snorm">Simulated: normal, N(500, 80), n = 500</option>
+<option value="sskew">Simulated: skewed order values, n = 500</option></select></label>
+<label>Share above the value<input type="number" id="qq-x" value="100" step="any"></label>
+<button type="button" id="qq-new" class="secondary">New simulated sample</button>
+</div>
+<output id="qq-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Statistic</th><th scope="col" class="value">Value</th></tr></thead><tbody id="qq-table"></tbody></table>
+<div class="grid"><div id="qq-hist"></div><div id="qq-plot"></div></div>
+<p class="source">Left: histogram with the normal curve of the same mean and SD (orange). Right: Q–Q plot, as in jamovi: the sorted values (standardized) against the values a normal distribution would give. Points on the line mean close to normal; points that bend away in one tail mean skewness. Skewness is computed as in jamovi. The Central Limit Theorem still lets us treat the <em>mean</em> of a large sample as normal. Study notes: Session 3, Section 6.3.</p>
 </section>
 
 <footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
@@ -133,6 +153,45 @@ function runCLT() {
   S.hist(S.$("clt-plot"), means, { xmin: 0, xmax: 200, bins: 80, xlabel: n === 1 ? "Order value (EUR)" : `Mean of ${n} orders (EUR)`, curve: n >= 2 ? (x => S.normPdf(x, muO, se)) : null, vlines: [{ x: muO }], label: "Histogram of sample means" });
 }
 S.bind("clt-form", runCLT);
+/* 5. Is it normal? */
+let qqCust = null, qqSeed = 21;
+const qqDefaults = { spend: 100, age: 55, snorm: 650, sskew: 100 };
+let qqLast = "spend";
+S.$("qq-new").addEventListener("click", () => { qqSeed++; drawQQ(); });
+function drawQQ() {
+  const v = S.$("qq-var").value;
+  if (v !== qqLast) { S.$("qq-x").value = qqDefaults[v]; qqLast = v; }
+  S.$("qq-new").disabled = !(v === "snorm" || v === "sskew");
+  if ((v === "spend" || v === "age") && !qqCust) {
+    S.$("qq-out").textContent = "Loading s01_customers.csv ...";
+    S.csv("s01_customers.csv").then(d => { qqCust = d; drawQQ(); }).catch(() => { S.$("qq-out").textContent = "Could not load the file. Download it from the Datasets page."; });
+    return;
+  }
+  let x;
+  if (v === "spend") x = qqCust.map(r => r.spend_month).filter(q => q !== null);
+  else if (v === "age") x = qqCust.map(r => r.age).filter(q => q !== null);
+  else { const g = S.rng(qqSeed); x = []; for (let i = 0; i < 500; i++) x.push(v === "snorm" ? g.norm(500, 80) : Math.exp(g.norm(Math.log(42), 0.6))); }
+  const n = x.length, m = S.mean(x), sd = S.sd(x), xs = [...x].sort((a, b) => a - b);
+  const m2 = S.mean(x.map(q => (q - m) ** 2)), m3 = S.mean(x.map(q => (q - m) ** 3));
+  const skew = m3 / m2 ** 1.5 * Math.sqrt(n * (n - 1)) / (n - 2);
+  const t = S.$("qq-x").valueAsNumber;
+  const dataAbove = Number.isFinite(t) ? x.filter(q => q > t).length / n : NaN, normAbove = Number.isFinite(t) ? 1 - S.normCdf(t, m, sd) : NaN;
+  const normNeg = S.normCdf(0, m, sd);
+  S.$("qq-out").textContent = `Skewness ${S.fmt(skew, 2)}: ` + (Math.abs(skew) < 0.5 ? "roughly symmetric, a normal model can work." : skew > 0 ? "long right tail, a normal model does not fit single values." : "long left tail, a normal model does not fit single values.") +
+    (Number.isFinite(t) ? ` Above ${S.fmt(t, 0)}: ${S.pct(dataAbove)} in the data vs ${S.pct(normAbove)} with a normal model.` : "");
+  S.rows("qq-table", [["Values (n)", S.int(n)], ["Mean / median", `${S.fmt(m, 2)} / ${S.fmt(S.median(x), 2)}`], ["Standard deviation", S.fmt(sd, 2)], ["Skewness", S.fmt(skew, 2)],
+    [`Share above ${Number.isFinite(t) ? S.fmt(t, 0) : "–"}: data`, S.pct(dataAbove)], [`Share above ${Number.isFinite(t) ? S.fmt(t, 0) : "–"}: normal model`, S.pct(normAbove)],
+    ["Share below 0: normal model", S.pct(normNeg)]]);
+  const lo = Math.min(xs[0], m - 3.5 * sd), hi = Math.max(xs[n - 1], m + 3.5 * sd);
+  S.hist(S.$("qq-hist"), x, { w: 420, h: 280, xmin: lo, xmax: hi, bins: 30, xlabel: v === "age" ? "Age" : v === "snorm" ? "Demand (units)" : "EUR", curve: q => S.normPdf(q, m, sd), label: "Histogram with normal curve" });
+  const svg = S.svg(S.$("qq-plot"), 420, 280, "Normal Q-Q plot");
+  const z = xs.map(q => (q - m) / sd), th = xs.map((_, i) => S.normInv((i + 0.5) / n));
+  const lim = Math.max(3, Math.ceil(Math.max(...z.map(Math.abs))));
+  const f = S.frame(svg, { xmin: -3.5, xmax: 3.5, ymin: -lim, ymax: lim, xlabel: "Theoretical quantiles", ylabel: "Standardized values" });
+  S.add(svg, "line", { x1: f.X(-3.5), y1: f.Y(-3.5), x2: f.X(Math.min(3.5, lim)), y2: f.Y(Math.min(3.5, lim)), class: "fit" });
+  th.forEach((q, i) => S.add(svg, "circle", { cx: f.X(q), cy: f.Y(z[i]), r: 2.5, class: "pt" }));
+}
+S.bind("qq-form", drawQQ);
 </script>
 </body>
 </html>

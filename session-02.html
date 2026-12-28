@@ -11,11 +11,28 @@
 <header>
 <p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
 <h1>Session 2 · Probability and decision-making under uncertainty</h1>
-<nav aria-label="On this page"><a href="#fraud">Fraud alarm</a><a href="#ev">Two campaigns</a></nav>
+<nav aria-label="On this page"><a href="#dev">Device and purchase</a><a href="#fraud">Fraud alarm</a><a href="#ev">Two campaigns</a></nav>
 </header>
 
+<section id="dev" aria-labelledby="dev-h">
+<h2 id="dev-h">1. Device and purchase: does the purchase rate depend on the device?</h2>
+<p class="prompt">Before you compute: is P(Buy | Mobile) the same as P(Mobile | Buy)? Then change the counts until device and purchase are independent.</p>
+<div class="controls" id="dev-form">
+<fieldset><legend>Mobile visits</legend><div class="controls">
+<label>Buy<input type="number" id="dev-mb" value="24" min="0" step="1"></label>
+<label>No buy<input type="number" id="dev-mn" value="556" min="0" step="1"></label></div></fieldset>
+<fieldset><legend>Desktop visits</legend><div class="controls">
+<label>Buy<input type="number" id="dev-db" value="30" min="0" step="1"></label>
+<label>No buy<input type="number" id="dev-dn" value="390" min="0" step="1"></label></div></fieldset>
+</div>
+<output id="dev-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Probability</th><th scope="col">Denominator</th><th scope="col" class="value">Value</th></tr></thead><tbody id="dev-table"></tbody></table>
+<div id="dev-plot"></div>
+<p class="source">Default counts: 1,000 website visits of the Session 2 slides (sheet <em>Conditional probability</em> of the Session 2 Excel template). Each conditional probability divides by a different group. Different rates show an association in these visits, not that the device causes it, and with few purchases part of the gap can be chance (Session 7). Study notes: Session 2, Sections 1.2 and 7.3.</p>
+</section>
+
 <section id="fraud" aria-labelledby="fraud-h">
-<h2 id="fraud-h">1. Fraud alarm: how often is an alarm real?</h2>
+<h2 id="fraud-h">2. Fraud alarm: how often is an alarm real?</h2>
 <p class="prompt">Guess first: with 0.5% fraud, 95% sensitivity and a 2% false-positive rate, what share of alarms are real fraud? Then lower and raise the prevalence.</p>
 <div class="controls" id="fraud-form">
 <label>Prevalence of fraud (%)<input type="number" id="fr-prev" value="0.5" min="0.01" max="50" step="0.01"></label>
@@ -29,11 +46,11 @@
 <table><thead><tr><th scope="col"></th><th scope="col" class="value">Alarm</th><th scope="col" class="value">No alarm</th><th scope="col" class="value">Total</th></tr></thead><tbody id="fr-table"></tbody></table>
 <table><thead><tr><th scope="col">Cost</th><th scope="col" class="value">EUR</th></tr></thead><tbody id="fr-cost"></tbody></table>
 <div id="fr-plot"></div>
-<p class="source">Default values are those of the Session 2 slides. The chart shows P(fraud | alarm) for prevalence from 0.1% to 20%, keeping the other inputs fixed.</p>
+<p class="source">Default values are those of the Session 2 slides. The chart shows P(fraud | alarm) for prevalence from 0.1% to 20%, keeping the other inputs fixed. Study notes: Session 2, Bayes' theorem notes, Section 8 (Case: Fraud Detection at the Retailer).</p>
 </section>
 
 <section id="ev" aria-labelledby="ev-h">
-<h2 id="ev-h">2. Expected value and risk: two marketing campaigns</h2>
+<h2 id="ev-h">3. Expected value and risk: two marketing campaigns</h2>
 <p class="prompt">Which campaign would you choose? Change the probability of a loss for campaign A and see when B becomes the better choice.</p>
 <div class="controls" id="ev-form">
 <fieldset><legend>Campaign A: profit (k EUR) and probability</legend>
@@ -48,13 +65,40 @@
 </div>
 <output id="ev-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col"></th><th scope="col" class="value">Campaign A</th><th scope="col" class="value">Campaign B</th></tr></thead><tbody id="ev-table"></tbody></table>
-<p class="source">E(X) = Σ x·P(x); SD = √Σ (x − E)²·P(x). In Excel: =SUMPRODUCT(values, probabilities).</p>
+<p class="source">E(X) = Σ x·P(x); SD = √Σ (x − E)²·P(x). In Excel: =SUMPRODUCT(values, probabilities). Expected value is the average over many similar decisions, not a forecast for one month. Study notes: Session 2, Section 10 (Random Variables and Expected Value).</p>
 </section>
 
 <footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
 </main>
 <script>
 "use strict";
+/* 1. Device and purchase */
+S.bind("dev-form", () => {
+  if (!S.valid(["dev-mb", "dev-mn", "dev-db", "dev-dn"])) { S.$("dev-out").textContent = "Enter counts of 0 or more."; return; }
+  const mb = S.num("dev-mb"), mn = S.num("dev-mn"), db = S.num("dev-db"), dn = S.num("dev-dn");
+  const m = mb + mn, d = db + dn, b = mb + db, n = m + d;
+  if (m === 0 || d === 0 || b === 0) { S.$("dev-out").textContent = "Each device needs visits, and there must be at least one purchase."; return; }
+  const pB = b / n, pBM = mb / m, pBD = db / d, pM = m / n, pMB = mb / b, expM = m * pB;
+  const indep = Math.abs(mb - expM) < 1; // with whole counts, exact equality is rarely possible
+  S.$("dev-out").textContent = `P(Buy | Mobile) = ${S.pct(pBM, 2)} and P(Buy) = ${S.pct(pB, 2)}: ` + (indep ? `about equal (${S.int(mb)} mobile purchases vs ${S.fmt(expM, 1)} expected under independence), so device and purchase are (about) independent.` : `different, so device and purchase are associated. Under independence we would expect ${S.fmt(expM, 1)} mobile purchases; there are ${S.int(mb)}.`);
+  S.rows("dev-table", [
+    ["P(Buy)", "all visits", `${S.int(b)} / ${S.int(n)} = ${S.pct(pB, 2)}`],
+    ["P(Buy | Mobile)", "mobile visits", `${S.int(mb)} / ${S.int(m)} = ${S.pct(pBM, 2)}`],
+    ["P(Buy | Desktop)", "desktop visits", `${S.int(db)} / ${S.int(d)} = ${S.pct(pBD, 2)}`],
+    ["P(Mobile | Buy)", "purchases", `${S.int(mb)} / ${S.int(b)} = ${S.pct(pMB, 1)}`],
+    ["P(Mobile and Buy)", "all visits", `${S.int(mb)} / ${S.int(n)} = ${S.pct(mb / n, 2)}`],
+    ["P(Mobile or Buy)", "all visits", `${S.pct(pM, 1)} + ${S.pct(pB, 2)} − ${S.pct(mb / n, 2)} = ${S.pct(pM + pB - mb / n, 1)}`]]);
+  const bars = [["P(Buy | Mobile)", pBM, "bar"], ["P(Buy | Desktop)", pBD, "bar alt"], ["P(Buy), all visits", pB, "bar muted"]];
+  const svg = S.svg(S.$("dev-plot"), 640, 170, "Purchase rates by device");
+  const top = Math.max(...bars.map(q => q[1])) * 1.9 || 0.01;
+  const f = S.frame(svg, { xmin: 0, xmax: top, ymin: 0, ymax: 3, xlabel: "Purchase rate", xfmt: v => (100 * v).toFixed(1) + "%" });
+  bars.forEach(([lab, v, cls], i) => {
+    const y = f.Y(2.75 - i * 0.95);
+    S.add(svg, "rect", { x: f.X(0), y, width: Math.max(1, f.X(v) - f.X(0)), height: 26, class: cls });
+    S.add(svg, "text", { x: f.X(v) + 6, y: y + 18, class: "lab" }, `${lab}: ${S.pct(v, 2)}`);
+  });
+});
+
 S.bind("fraud-form", () => {
   const ids = ["fr-prev", "fr-sens", "fr-fpr", "fr-n", "fr-crev", "fr-cmiss"];
   if (!S.valid(ids)) { S.$("fr-out").textContent = "Enter values within the allowed range."; return; }
