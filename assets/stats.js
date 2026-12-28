@@ -82,6 +82,22 @@ S.tInv = (p, df) => { // bisection
 };
 S.fPval = (F, d1, d2) => (F <= 0 ? 1 : S.betai(d2 / 2, d1 / 2, d2 / (d2 + d1 * F)));
 S.chi2Pval1 = x => 2 * (1 - S.normCdf(Math.sqrt(x))); // df = 1
+S.simpson = (f, a, b, n = 200) => { // n even
+  const h = (b - a) / n; let s = f(a) + f(b);
+  for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * f(a + i * h);
+  return s * h / 3;
+};
+/* Studentized range: P(Q < q) for k groups and df error degrees of freedom (Tukey HSD) */
+S.prange = (w, k) => w <= 0 ? 0 : k * S.simpson(z => S.normPdf(z) * Math.pow(S.normCdf(z) - S.normCdf(z - w), k - 1), -8, 8, 240);
+S.ptukey = (q, k, df) => {
+  if (q <= 0) return 0;
+  if (df > 5000) return S.prange(q, k);
+  const sd = 1 / Math.sqrt(2 * df), lo = Math.max(1e-6, 1 - 9 * sd), hi = 1 + (df < 10 ? 12 : 9) * sd;
+  const c = Math.log(2) + (df / 2) * Math.log(df / 2) - S.lgamma(df / 2);
+  const dens = s => Math.exp(c + (df - 1) * Math.log(s) - df * s * s / 2);
+  return Math.min(1, S.simpson(s => dens(s) * S.prange(q * s, k), lo, hi, 160));
+};
+S.qtukey = (p, k, df) => { let lo = 0, hi = 20; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (S.ptukey(m, k, df) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
 
 /* ---------- random numbers (seeded, so a page can be reproduced) ---------- */
 S.rng = (seed = Date.now()) => {

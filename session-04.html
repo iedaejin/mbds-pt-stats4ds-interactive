@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 4 · Bayesian reasoning in business decisions · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 4 · Bayesian reasoning in business decisions</h1>
+<nav aria-label="On this page"><a href="#cats">Same detector, different categories</a><a href="#chain">Step-by-step updating</a></nav>
+<p class="data">Practice for the Session 4 forum and problem set. The starting values are those of the solved Problems 1 and 2: a return-abuse detector that flags 85% of abusive returns and 3% of honest ones. The forum case is different: use these tools to check your own reasoning.</p>
+</header>
+
+<section id="cats" aria-labelledby="cats-h">
+<h2 id="cats-h">1. Same detector, different categories</h2>
+<p class="prompt">Guess first: abuse is 5% of electronics returns and 1% of clothing returns. Out of every 100 flags, how many are real abuse in each category? Then change the prevalences.</p>
+<div class="controls" id="cats-form">
+<label>Sensitivity (%)<input type="number" id="c-sens" value="85" min="1" max="100" step="0.5"></label>
+<label>False-positive rate (%)<input type="number" id="c-fpr" value="3" min="0" max="50" step="0.1"></label>
+<label>Returns per category<input type="number" id="c-n" value="10000" min="100" max="10000000" step="100"></label>
+</div>
+<div class="controls" id="cats-prev">
+<label>Electronics: abuse (%)<input type="number" id="c-p1" value="5" min="0.01" max="90" step="0.1"></label>
+<label>All returns: abuse (%)<input type="number" id="c-p2" value="2" min="0.01" max="90" step="0.1"></label>
+<label>Clothing: abuse (%)<input type="number" id="c-p3" value="1" min="0.01" max="90" step="0.1"></label>
+</div>
+<output id="cats-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Category</th><th scope="col" class="value">True flags</th><th scope="col" class="value">False flags</th><th scope="col" class="value">P(Abusive | Flag)</th><th scope="col" class="value">P(Honest | No flag)</th></tr></thead><tbody id="cats-table"></tbody></table>
+<div id="cats-plot"></div>
+<p class="source">Each bar shows 100 flags: dark blue are abusive returns, grey are honest customers. P(Abusive | Flag) = sens·p / (sens·p + FPR·(1 − p)). The detector is the same in every category; only the prevalence changes.</p>
+</section>
+
+<section id="chain" aria-labelledby="chain-h">
+<h2 id="chain-h">2. Step-by-step updating with odds</h2>
+<p class="prompt">A return is flagged and then goes to a second, independent check. How much does each result move the probability? What if the second check does not confirm?</p>
+<div class="controls" id="chain-form">
+<label>Prior: abuse (%)<input type="number" id="h-prior" value="2" min="0.01" max="99" step="0.1"></label>
+<fieldset><legend>Check 1</legend>
+<label>Sensitivity (%)<input type="number" id="h-s1" value="85" min="1" max="100" step="0.5"></label>
+<label>False-positive rate (%)<input type="number" id="h-f1" value="3" min="0.1" max="99" step="0.1"></label>
+<label>Result<select id="h-r1"><option value="pos" selected>Positive (flag)</option><option value="neg">Negative</option></select></label>
+</fieldset>
+<fieldset><legend>Check 2</legend>
+<label>Sensitivity (%)<input type="number" id="h-s2" value="80" min="1" max="100" step="0.5"></label>
+<label>False-positive rate (%)<input type="number" id="h-f2" value="5" min="0.1" max="99" step="0.1"></label>
+<label>Result<select id="h-r2"><option value="pos" selected>Positive</option><option value="neg">Negative</option><option value="none">Not done</option></select></label>
+</fieldset>
+</div>
+<output id="chain-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Step</th><th scope="col" class="value">Likelihood ratio</th><th scope="col" class="value">Odds</th><th scope="col" class="value">Probability</th></tr></thead><tbody id="chain-table"></tbody></table>
+<div id="chain-plot"></div>
+<p class="source">Posterior odds = prior odds × likelihood ratio. A positive result has LR = sensitivity / FPR; a negative result has LR = (1 − sensitivity) / (1 − FPR). Multiplying the two ratios assumes the checks make their errors independently. If both checks are fooled by the same thing, the second one adds less than this.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+function cats() {
+  const ids = ["c-sens", "c-fpr", "c-n", "c-p1", "c-p2", "c-p3"];
+  if (!S.valid(ids)) { S.$("cats-out").textContent = "Enter values within the allowed range."; return; }
+  const se = S.num("c-sens") / 100, fp = S.num("c-fpr") / 100, n = S.num("c-n");
+  const cs = [["Electronics", S.num("c-p1") / 100], ["All returns", S.num("c-p2") / 100], ["Clothing", S.num("c-p3") / 100]].map(([name, p]) => {
+    const tf = n * p * se, ff = n * (1 - p) * fp, tn = n * (1 - p) * (1 - fp), fn = n * p * (1 - se);
+    return { name, p, tf, ff, ppv: tf / (tf + ff), npv: tn / (tn + fn) };
+  });
+  S.rows("cats-table", cs.map(c => [`${c.name} (${S.pct(c.p, c.p < 0.01 ? 2 : 1)})`, S.int(c.tf), S.int(c.ff), S.pct(c.ppv), S.pct(c.npv, 2)]));
+  const [a, , b] = cs;
+  S.$("cats-out").textContent = `Out of 100 flags, about ${Math.round(100 * a.ppv)} are real abuse in electronics but only ${Math.round(100 * b.ppv)} in clothing. Same detector, different meaning of a flag.`;
+  const svg = S.svg(S.$("cats-plot"), 640, 200, "Share of flags that are real abuse, by category");
+  const f = S.frame(svg, { xmin: 0, xmax: 100, ymin: 0, ymax: 3, xlabel: "Out of 100 flags", xticks: [0, 20, 40, 60, 80, 100] });
+  cs.forEach((c, i) => {
+    const y = f.Y(2.75 - i), hgt = f.Y(0) - f.Y(0.6);
+    S.add(svg, "rect", { x: f.X(0), y, width: f.X(100 * c.ppv) - f.X(0), height: hgt, class: "bar" });
+    S.add(svg, "rect", { x: f.X(100 * c.ppv), y, width: f.X(100) - f.X(100 * c.ppv), height: hgt, class: "bar muted" });
+    S.add(svg, "text", { x: f.X(1), y: y - 4, class: "lab" }, `${c.name}: ${Math.round(100 * c.ppv)} abusive, ${100 - Math.round(100 * c.ppv)} honest`);
+  });
+}
+S.bind("cats-form", cats); S.bind("cats-prev", cats);
+
+S.bind("chain-form", () => {
+  const ids = ["h-prior", "h-s1", "h-f1", "h-s2", "h-f2"];
+  if (!S.valid(ids)) { S.$("chain-out").textContent = "Enter values within the allowed range."; return; }
+  const p0 = S.num("h-prior") / 100, odds = q => q / (1 - q), prob = o => o / (1 + o);
+  const lr = (s, f, r) => r === "pos" ? s / f : (1 - s) / (1 - f);
+  const steps = [["Prior", null, odds(p0)]];
+  const l1 = lr(S.num("h-s1") / 100, S.num("h-f1") / 100, S.$("h-r1").value);
+  steps.push([`After check 1 (${S.$("h-r1").value === "pos" ? "positive" : "negative"})`, l1, steps[0][2] * l1]);
+  const r2 = S.$("h-r2").value;
+  if (r2 !== "none") { const l2 = lr(S.num("h-s2") / 100, S.num("h-f2") / 100, r2); steps.push([`After check 2 (${r2 === "pos" ? "positive" : "negative"})`, l2, steps[1][2] * l2]); }
+  S.rows("chain-table", steps.map(([lab, l, o]) => [lab, l === null ? "–" : S.fmt(l, l < 1 ? 3 : 1), S.fmt(o, o < 1 ? 4 : 2), S.pct(prob(o))]));
+  const last = steps[steps.length - 1];
+  S.$("chain-out").textContent = `Probability of abuse: ${S.pct(p0)} → ${steps.slice(1).map(s => S.pct(prob(s[2]))).join(" → ")}. Final odds: about ${last[2] >= 1 ? S.fmt(last[2], 1) + " to 1" : "1 to " + S.fmt(1 / last[2], 1)}.`;
+  const svg = S.svg(S.$("chain-plot"), 640, 220, "Probability of abuse after each step");
+  const f = S.frame(svg, { xmin: 0, xmax: steps.length, ymin: 0, ymax: 1, ylabel: "P(abuse)", yfmt: v => Math.round(100 * v) + "%", xticks: [] });
+  steps.forEach(([lab, , o], i) => {
+    const p = prob(o), x0 = f.X(i + 0.2), w = f.X(i + 0.8) - x0;
+    S.add(svg, "rect", { x: x0, y: f.Y(p), width: w, height: f.Y(0) - f.Y(p), class: i ? "bar" : "bar muted" });
+    S.add(svg, "text", { x: x0 + w / 2, y: f.Y(p) - 5, "text-anchor": "middle", class: "lab" }, S.pct(p));
+    S.add(svg, "text", { x: x0 + w / 2, y: f.Y(0) + 18, "text-anchor": "middle", class: "tick" }, i === 0 ? "Prior" : `Check ${i}`);
+  });
+});
+</script>
+</body>
+</html>

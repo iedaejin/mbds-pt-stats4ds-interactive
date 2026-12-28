@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 8 · A/B testing and business value · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 8 · A/B testing and business value</h1>
+<nav aria-label="On this page"><a href="#value">Worth the cost?</a><a href="#inconclusive">Not significant ≠ no effect</a></nav>
+<p class="data">Practice for the Session 8 forum and problem set. The starting values are those of the solved Problems 1 and 2: a recommendation widget with a monthly licence, and an express-checkout button tested on too few visitors. For the basic A/B calculator and power, see <a href="session-07.html#ab">Session 7</a>.</p>
+</header>
+
+<section id="value" aria-labelledby="value-h">
+<h2 id="value-h">1. Is the lift worth the cost? Look at the worst plausible case</h2>
+<p class="prompt">The widget lifts conversion from 6.0% to 6.6%. Does it pay for its EUR 6,000 monthly licence even at the low end of the confidence interval? Then try 4,000 visitors per group with the same rates.</p>
+<div class="controls" id="value-form">
+<label>Visitors per group<input type="number" id="v-n" value="40000" min="10" step="100"></label>
+<label>Orders A (control)<input type="number" id="v-xa" value="2400" min="0" step="1"></label>
+<label>Orders B (new)<input type="number" id="v-xb" value="2640" min="0" step="1"></label>
+<label>Average order (EUR)<input type="number" id="v-aov" value="45" min="0" step="1"></label>
+<label>Margin (%)<input type="number" id="v-mar" value="35" min="0" max="100" step="1"></label>
+<label>Visitors per month<input type="number" id="v-traffic" value="150000" min="0" step="1000"></label>
+<label>Monthly cost (EUR)<input type="number" id="v-cost" value="6000" min="0" step="100"></label>
+</div>
+<output id="value-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col"></th><th scope="col" class="value">Lift (points)</th><th scope="col" class="value">Extra orders / month</th><th scope="col" class="value">Extra contribution / month</th></tr></thead><tbody id="value-table"></tbody></table>
+<div id="value-plot"></div>
+<p class="source">Lift = p̂B − p̂A with 95% CI (p̂B − p̂A) ± 1.96·√(p̂A(1−p̂A)/n + p̂B(1−p̂B)/n). Extra contribution = lift × visitors per month × average order × margin. The bar is the CI of the monthly value; the dashed line is the cost.</p>
+</section>
+
+<section id="inconclusive" aria-labelledby="inc-h">
+<h2 id="inc-h">2. "Not significant" is not "no effect"</h2>
+<p class="prompt">200 vs 225 orders out of 5,000 visitors each: p = 0.22. Is the button useless, or was the test too small? Set the smallest lift that would matter to the business.</p>
+<div class="controls" id="inc-form">
+<label>Visitors per group<input type="number" id="i-n" value="5000" min="10" step="100"></label>
+<label>Orders A<input type="number" id="i-xa" value="200" min="0" step="1"></label>
+<label>Orders B<input type="number" id="i-xb" value="225" min="0" step="1"></label>
+<label>Smallest lift that matters (points)<input type="number" id="i-mde" value="0.5" min="0.01" step="0.05"></label>
+</div>
+<output id="inc-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th></tr></thead><tbody id="inc-table"></tbody></table>
+<div id="inc-plot"></div>
+<p class="source">Four readings of a CI for the lift: clearly above the lift that matters (launch), clearly positive but maybe too small, inside a "no meaningful effect" band (stop), or wide enough to include both zero and a useful lift (inconclusive: the test was too small). Power and sample size are for a true lift equal to the smallest lift that matters, starting from rate A (normal approximation, as in R's power.prop.test).</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+const diffCI = (xa, xb, n) => { const a = xa / n, b = xb / n, se = Math.sqrt(a * (1 - a) / n + b * (1 - b) / n); return { a, b, d: b - a, se, lo: b - a - 1.959964 * se, hi: b - a + 1.959964 * se }; };
+const pooledP = (xa, xb, n) => { const pp = (xa + xb) / (2 * n), z = (xb - xa) / n / Math.sqrt(pp * (1 - pp) * 2 / n); return { z, p: 2 * (1 - S.normCdf(Math.abs(z))) }; };
+
+S.bind("value-form", () => {
+  const ids = ["v-n", "v-xa", "v-xb", "v-aov", "v-mar", "v-traffic", "v-cost"];
+  if (!S.valid(ids) || S.num("v-xa") > S.num("v-n") || S.num("v-xb") > S.num("v-n")) { S.$("value-out").textContent = "Orders must be between 0 and the number of visitors."; return; }
+  const n = S.num("v-n"), r = diffCI(S.num("v-xa"), S.num("v-xb"), n), t = pooledP(S.num("v-xa"), S.num("v-xb"), n);
+  const per = S.num("v-aov") * S.num("v-mar") / 100, T = S.num("v-traffic"), cost = S.num("v-cost");
+  const val = d => d * T * per;
+  S.rows("value-table", [["Low end of 95% CI", (100 * r.lo).toFixed(2), S.int(r.lo * T), S.int(val(r.lo))], ["Estimate", (100 * r.d).toFixed(2), S.int(r.d * T), S.int(val(r.d))], ["High end of 95% CI", (100 * r.hi).toFixed(2), S.int(r.hi * T), S.int(val(r.hi))]]);
+  const verdict = val(r.lo) > cost ? "Even the worst plausible case covers the cost: launch, and keep measuring." : val(r.d) > cost ? "The estimate covers the cost, but the low end does not: the decision is risky. A larger test or a cheaper deal would help." : val(r.hi) > cost ? "Only the optimistic end covers the cost: do not launch on these data." : "Even the best plausible case does not cover the cost: do not launch.";
+  S.$("value-out").textContent = `Lift ${(100 * r.d).toFixed(2)} points (z = ${t.z.toFixed(2)}, ${S.pTxt(t.p)}). Extra contribution EUR ${S.int(val(r.d))} a month (95% CI ${S.int(val(r.lo))} to ${S.int(val(r.hi))}) against a cost of EUR ${S.int(cost)}. ${verdict}`;
+  const lo = Math.min(0, val(r.lo), cost) * 1.1, hi = Math.max(val(r.hi), cost) * 1.15 || 1;
+  const svg = S.svg(S.$("value-plot"), 640, 160, "Monthly value of the lift with its confidence interval");
+  const f = S.frame(svg, { xmin: lo, xmax: hi, ymin: 0, ymax: 2, xlabel: "Extra contribution per month (EUR)", xfmt: v => S.int(v) });
+  S.add(svg, "rect", { x: f.X(val(r.lo)), y: f.Y(1.4), width: Math.max(2, f.X(val(r.hi)) - f.X(val(r.lo))), height: f.Y(0.6) - f.Y(1.4), class: "shade" });
+  S.add(svg, "line", { x1: f.X(val(r.d)), x2: f.X(val(r.d)), y1: f.Y(1.5), y2: f.Y(0.5), class: "fit" });
+  S.add(svg, "line", { x1: f.X(cost), x2: f.X(cost), y1: f.Y(2), y2: f.Y(0), class: "ref" });
+  S.add(svg, "text", { x: f.X(cost) + 5, y: f.Y(1.8), class: "tick" }, "cost " + S.int(cost));
+});
+
+S.bind("inc-form", () => {
+  const ids = ["i-n", "i-xa", "i-xb", "i-mde"];
+  if (!S.valid(ids) || S.num("i-xa") > S.num("i-n") || S.num("i-xb") > S.num("i-n")) { S.$("inc-out").textContent = "Orders must be between 0 and the number of visitors."; return; }
+  const n = S.num("i-n"), r = diffCI(S.num("i-xa"), S.num("i-xb"), n), t = pooledP(S.num("i-xa"), S.num("i-xb"), n), m = S.num("i-mde") / 100;
+  const pa = r.a, pb = Math.min(0.999, pa + m), sd = Math.sqrt(pa * (1 - pa) + pb * (1 - pb));
+  const power = S.normCdf(m / (sd / Math.sqrt(n)) - 1.959964), need = Math.ceil(7.849 * sd * sd / (m * m) / 100) * 100;
+  S.rows("inc-table", [["Rates A / B", `${S.pct(r.a, 2)} / ${S.pct(r.b, 2)}`], ["Lift (95% CI)", `${(100 * r.d).toFixed(2)} [${(100 * r.lo).toFixed(2)}, ${(100 * r.hi).toFixed(2)}] points`], ["z and p-value", `${t.z.toFixed(2)}, ${S.pTxt(t.p)}`], [`Power to detect +${(100 * m).toFixed(2)} points`, S.pct(power, 0)], ["Visitors per group for 80% power", S.int(need)]]);
+  let msg;
+  if (r.lo >= m) msg = "Clear and large enough: the whole CI is above the lift that matters.";
+  else if (r.lo > 0) msg = "Clearly positive, but the CI includes lifts too small to matter.";
+  else if (r.hi < m && r.lo > -m) msg = "No meaningful effect: the whole CI is inside the band of lifts that do not matter. A real result, not just “not significant”.";
+  else if (r.hi < 0) msg = "Clearly negative: B is worse.";
+  else msg = `Inconclusive: the CI includes zero and also lifts that would matter. The test was too small (power ${S.pct(power, 0)}); about ${S.int(need)} visitors per group would be needed.`;
+  S.$("inc-out").textContent = msg;
+  const lo = Math.min(r.lo, -m) - 0.002, hi = Math.max(r.hi, m) + 0.002;
+  const svg = S.svg(S.$("inc-plot"), 640, 170, "Confidence interval for the lift and the band of lifts that do not matter");
+  const f = S.frame(svg, { xmin: 100 * lo, xmax: 100 * hi, ymin: 0, ymax: 2, xlabel: "Lift in conversion (percentage points)" });
+  S.add(svg, "rect", { x: f.X(-100 * m), y: f.Y(2), width: f.X(100 * m) - f.X(-100 * m), height: f.Y(0) - f.Y(2), class: "bar muted", "fill-opacity": 0.35 });
+  S.add(svg, "line", { x1: f.X(0), x2: f.X(0), y1: f.Y(2), y2: f.Y(0), class: "ref" });
+  S.add(svg, "line", { x1: f.X(100 * r.lo), x2: f.X(100 * r.hi), y1: f.Y(1), y2: f.Y(1), class: "ci" });
+  S.add(svg, "circle", { cx: f.X(100 * r.d), cy: f.Y(1), r: 5, class: "pt" });
+  S.add(svg, "text", { x: f.X(0) + 4, y: f.Y(1.75), class: "tick" }, "grey band: lifts too small to matter");
+});
+</script>
+</body>
+</html>

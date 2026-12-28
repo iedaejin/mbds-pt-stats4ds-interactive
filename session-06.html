@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 6 · How reliable is your business KPI? · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 6 · How reliable is your business KPI?</h1>
+<nav aria-label="On this page"><a href="#small">Small samples: t or z?</a><a href="#bias">More data does not fix bias</a></nav>
+<p class="data">Practice for the Session 6 forum and problem set. The starting values are those of the solved Problems 1 and 2: call handling time (64 calls, mean 6.2 minutes, SD 2.4, target 7) and the repeat-purchase rate (330 of 750 customers, plan 50%). For intervals on your own data, see also <a href="session-05.html#ci">Session 5</a>.</p>
+</header>
+
+<section id="small" aria-labelledby="small-h">
+<h2 id="small-h">1. Is the KPI target met? Small samples: t or z?</h2>
+<p class="prompt">With 64 calls, is the 7-minute target clearly met? Now keep the mean and the SD and lower the number of calls to 10, then 5. When does the choice between t and z matter?</p>
+<div class="controls" id="small-form">
+<label>Sample size n<input type="number" id="s-n" value="64" min="2" max="100000" step="1"></label>
+<label>Sample mean<input type="number" id="s-m" value="6.2" step="0.1"></label>
+<label>Sample SD<input type="number" id="s-sd" value="2.4" min="0" step="0.1"></label>
+<label>Target<input type="number" id="s-t" value="7" step="0.1"></label>
+<label>The target is<select id="s-dir"><option value="max" selected>a maximum (lower is better)</option><option value="min">a minimum (higher is better)</option></select></label>
+</div>
+<output id="small-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Method</th><th scope="col" class="value">Multiplier</th><th scope="col" class="value">Margin</th><th scope="col" class="value">95% interval</th></tr></thead><tbody id="small-table"></tbody></table>
+<div id="small-plot"></div>
+<p class="source">t interval: x̄ ± t*·s/√n with n − 1 degrees of freedom (what jamovi and Excel's CONFIDENCE.T use). z interval: x̄ ± 1.96·s/√n. The chart shows the t multiplier for n from 2 to 200; it is close to 1.96 once n is above about 30.</p>
+</section>
+
+<section id="bias" aria-labelledby="bias-h">
+<h2 id="bias-h">2. A bigger sample does not fix bias</h2>
+<p class="prompt">The true repeat rate is 44%. Repeat customers answer the survey more often than one-time buyers. What does the survey report, and does a larger sample help?</p>
+<div class="controls" id="bias-form">
+<label>True repeat rate (%)<input type="number" id="b-p" value="44" min="1" max="99" step="1"></label>
+<label>Response rate: repeat customers (%)<input type="number" id="b-r1" value="30" min="1" max="100" step="1"></label>
+<label>Response rate: one-time buyers (%)<input type="number" id="b-r0" value="20" min="1" max="100" step="1"></label>
+<label>Plan (%)<input type="number" id="b-plan" value="50" min="1" max="99" step="1"></label>
+</div>
+<output id="bias-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Responses n</th><th scope="col" class="value">95% interval (expected)</th><th scope="col" class="value">Contains the truth?</th></tr></thead><tbody id="bias-table"></tbody></table>
+<div id="bias-plot"></div>
+<p class="source">Expected survey share = p·r₁ / (p·r₁ + (1 − p)·r₀). Each interval is centred on this share with margin 1.96·√(share·(1 − share)/n). The dashed line is the true rate; the orange line is the plan. A larger n makes the interval narrower around the wrong value.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+S.bind("small-form", () => {
+  if (!S.valid(["s-n", "s-m", "s-sd", "s-t"])) { S.$("small-out").textContent = "Enter n of at least 2 and a non-negative SD."; return; }
+  const n = S.num("s-n"), m = S.num("s-m"), sd = S.num("s-sd"), t0 = S.num("s-t"), maxT = S.$("s-dir").value === "max";
+  const se = sd / Math.sqrt(n), tq = S.tInv(0.975, n - 1), zq = 1.959964;
+  const lo = m - tq * se, hi = m + tq * se;
+  S.rows("small-table", [["t (n − 1 = " + (n - 1) + " df)", tq.toFixed(3), S.fmt(tq * se), `[${S.fmt(lo)}, ${S.fmt(hi)}]`], ["z (normal)", zq.toFixed(3), S.fmt(zq * se), `[${S.fmt(m - zq * se)}, ${S.fmt(m + zq * se)}]`]]);
+  const met = maxT ? hi < t0 : lo > t0, missed = maxT ? lo > t0 : hi < t0;
+  S.$("small-out").textContent = `95% CI [${S.fmt(lo)}, ${S.fmt(hi)}]. ` + (met ? `The whole interval is on the good side of ${t0}: the target is clearly met.` : missed ? `The whole interval is on the wrong side of ${t0}: the target is clearly missed.` : `The interval includes ${t0}: we cannot say the target is met.`) + ` The t interval is ${S.pct(tq / zq - 1)} wider than the z interval.`;
+  const svg = S.svg(S.$("small-plot"), 640, 220, "t multiplier by sample size");
+  const f = S.frame(svg, { xmin: 0, xmax: 200, ymin: 1.8, ymax: 4.4, xlabel: "Sample size n", ylabel: "Multiplier" });
+  const pts = []; for (let k = 3; k <= 200; k++) pts.push(`${f.X(k)},${f.Y(Math.min(4.4, S.tInv(0.975, k - 1)))}`);
+  S.add(svg, "polyline", { points: pts.join(" "), class: "curve" });
+  S.add(svg, "line", { x1: f.X(0), x2: f.X(200), y1: f.Y(zq), y2: f.Y(zq), class: "ref" });
+  if (n <= 200 && tq <= 4.4) S.add(svg, "circle", { cx: f.X(n), cy: f.Y(tq), r: 6, class: "pt" });
+  S.add(svg, "text", { x: f.X(150), y: f.Y(zq) - 8, class: "tick" }, "z = 1.96");
+});
+
+S.bind("bias-form", () => {
+  if (!S.valid(["b-p", "b-r1", "b-r0", "b-plan"])) { S.$("bias-out").textContent = "Enter percentages between 1 and 100."; return; }
+  const p = S.num("b-p") / 100, r1 = S.num("b-r1") / 100, r0 = S.num("b-r0") / 100, plan = S.num("b-plan") / 100;
+  const q = p * r1 / (p * r1 + (1 - p) * r0), ns = [100, 400, 1600, 6400, 25600];
+  const iv = ns.map(n => { const me = 1.959964 * Math.sqrt(q * (1 - q) / n); return [n, q - me, q + me]; });
+  S.rows("bias-table", iv.map(([n, l, h]) => [S.int(n), `[${S.pct(l)}, ${S.pct(h)}]`, l <= p && p <= h ? "yes" : "no"]));
+  S.$("bias-out").textContent = `The survey reports about ${S.pct(q)} instead of ${S.pct(p, 0)} (bias ${q >= p ? "+" : ""}${(100 * (q - p)).toFixed(1)} points). ` + (Math.abs(q - p) > 0.005 ? "Larger samples only make us more confident about the wrong number." : "With equal response rates there is no bias.") + (q - 1.96 * Math.sqrt(q * (1 - q) / 6400) > plan || q + 1.96 * Math.sqrt(q * (1 - q) / 6400) < plan ? "" : ` With 6,400 responses the plan of ${S.pct(plan, 0)} looks plausible, but the truth is ${S.pct(p, 0)}.`);
+  const all = iv.flatMap(v => [v[1], v[2]]).concat([p, plan]), lo = Math.max(0, Math.min(...all) - 0.03), hi = Math.min(1, Math.max(...all) + 0.03);
+  const svg = S.svg(S.$("bias-plot"), 640, 240, "Survey intervals for growing sample sizes");
+  const f = S.frame(svg, { xmin: lo, xmax: hi, ymin: 0, ymax: ns.length + 1, xlabel: "Repeat rate", xfmt: v => Math.round(100 * v) + "%" });
+  iv.forEach(([n, l, h], i) => {
+    const y = f.Y(ns.length - i), bad = l > p || h < p;
+    S.add(svg, "line", { x1: f.X(l), x2: f.X(h), y1: y, y2: y, class: bad ? "ci miss" : "ci" });
+    S.add(svg, "circle", { cx: f.X(q), cy: y, r: 3, class: "pt" });
+    S.add(svg, "text", { x: f.X(h) + 6, y: y + 4, class: "tick" }, "n = " + S.int(n));
+  });
+  S.add(svg, "line", { x1: f.X(p), x2: f.X(p), y1: f.Y(0), y2: f.Y(ns.length + 1), class: "ref" });
+  S.add(svg, "line", { x1: f.X(plan), x2: f.X(plan), y1: f.Y(0), y2: f.Y(ns.length + 1), class: "fit2" });
+});
+</script>
+</body>
+</html>

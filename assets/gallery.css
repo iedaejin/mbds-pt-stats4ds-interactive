@@ -50,3 +50,5 @@ legend{font-weight:650}
 code{font-size:.95em}
 p.data{margin:.75rem 0 0;font-size:.95rem}
 .files td,.files th{vertical-align:top}
+.controls fieldset{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:end}
+.controls fieldset input[type="text"]{width:8rem}

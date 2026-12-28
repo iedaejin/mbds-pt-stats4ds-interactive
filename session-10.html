@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session 10 · From statistical analysis to business recommendations · Interactive examples</title>
+<link rel="stylesheet" href="assets/gallery.css">
+<script src="assets/stats.js"></script>
+</head>
+<body><main>
+<header>
+<p><a href="index.html">Statistics for Data Science · Interactive examples</a></p>
+<h1>Session 10 · From statistical analysis to business recommendations</h1>
+<nav aria-label="On this page"><a href="#method">Which method?</a><a href="#anova">ANOVA from group summaries</a><a href="#sentence">From result to sentence</a></nav>
+<p class="data">Practice for the Session 10 forum, the group project and the final exam. The starting values are those of the solved Problems 1 and 2 of the problem set: choosing a method, and delivery time by carrier.</p>
+</header>
+
+<section id="method" aria-labelledby="method-h">
+<h2 id="method-h">1. Which method answers the question?</h2>
+<p class="prompt">Try “Do the three carriers differ in mean delivery time?”: the outcome is numeric, the predictor is a group with 3 levels, the groups are independent.</p>
+<div class="controls" id="method-form">
+<label>Outcome<select id="m-y"><option value="num" selected>Numeric (days, EUR, rating)</option><option value="cat">Categorical (yes/no, plan)</option></select></label>
+<label>Predictor<select id="m-x"><option value="none">None: one group against a target</option><option value="g2">Groups: 2</option><option value="g3" selected>Groups: 3 or more</option><option value="num">Numeric</option><option value="several">Several predictors</option></select></label>
+<label>Design<select id="m-d"><option value="ind" selected>Independent groups or units</option><option value="paired">Same units measured twice</option></select></label>
+</div>
+<output id="method-out" aria-live="polite"></output>
+<p id="method-report"></p>
+<p id="method-menu"></p>
+<p class="source">The types of the outcome and the predictor, and the design, choose the method. Randomised groups (an A/B test) support a causal reading; observational groups show an association.</p>
+</section>
+
+<section id="anova" aria-labelledby="anova-h">
+<h2 id="anova-h">2. ANOVA and Tukey from group summaries</h2>
+<p class="prompt">EcoPost looks slower. Is the difference clear, which pairs differ, and how large is the effect? Then set all three SDs to 2.5: what happens?</p>
+<div class="controls" id="anova-form">
+<fieldset><legend>Group 1</legend><label>Name<input type="text" id="a-g1" value="FastShip"></label><label>n<input type="number" id="a-n1" value="60" min="2" step="1"></label><label>Mean<input type="number" id="a-m1" value="2.53" step="0.01"></label><label>SD<input type="number" id="a-s1" value="0.89" min="0" step="0.01"></label></fieldset>
+<fieldset><legend>Group 2</legend><label>Name<input type="text" id="a-g2" value="Parcelo"></label><label>n<input type="number" id="a-n2" value="60" min="2" step="1"></label><label>Mean<input type="number" id="a-m2" value="2.76" step="0.01"></label><label>SD<input type="number" id="a-s2" value="1.01" min="0" step="0.01"></label></fieldset>
+<fieldset><legend>Group 3</legend><label>Name<input type="text" id="a-g3" value="EcoPost"></label><label>n<input type="number" id="a-n3" value="60" min="2" step="1"></label><label>Mean<input type="number" id="a-m3" value="3.48" step="0.01"></label><label>SD<input type="number" id="a-s3" value="0.99" min="0" step="0.01"></label></fieldset>
+</div>
+<output id="anova-out" aria-live="polite"></output>
+<table><thead><tr><th scope="col">Tukey comparison</th><th scope="col" class="value">Difference</th><th scope="col" class="value">95% CI</th><th scope="col" class="value">p (Tukey)</th></tr></thead><tbody id="anova-table"></tbody></table>
+<div id="anova-plot"></div>
+<p class="source">One-way ANOVA (Fisher, equal variances) from n, mean and SD of each group: MS within = pooled variance, F = MS between / MS within, η² = SS between / SS total. Tukey HSD uses the studentized range distribution, as jamovi does. With rounded summaries the results differ slightly from jamovi on the raw data. The chart shows each mean with its 95% CI.</p>
+</section>
+
+<section id="sentence" aria-labelledby="sent-h">
+<h2 id="sent-h">3. From a result to a sentence for managers</h2>
+<p class="prompt">jamovi gives an estimate and a CI. Write what it means, how big it is and how sure we are. Start with EcoPost vs FastShip (0.95 days slower, 95% CI 0.53 to 1.36), then try an interval that includes zero.</p>
+<div class="controls" id="sent-form">
+<label>What is compared<input type="text" id="t-what" style="width:18rem" value="EcoPost vs FastShip, delivery time"></label>
+<label>Estimate<input type="number" id="t-est" value="0.95" step="0.01"></label>
+<label>CI low<input type="number" id="t-lo" value="0.53" step="0.01"></label>
+<label>CI high<input type="number" id="t-hi" value="1.36" step="0.01"></label>
+<label>Unit<input type="text" id="t-unit" value="days"></label>
+<label>Smallest difference that matters<input type="number" id="t-min" value="0.5" min="0" step="0.05"></label>
+<label>Groups were<select id="t-design"><option value="obs" selected>observed (not randomised)</option><option value="rand">randomised (A/B test)</option></select></label>
+</div>
+<output id="sent-out" aria-live="polite"></output>
+<p class="source">A template, not a finished text: add the business context, the cost and the next step. “Not significant” becomes “no clear evidence”; an observational difference is an association, not a proven cause.</p>
+</section>
+
+<footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
+</main>
+<script>
+"use strict";
+const MENU = {
+  anova: ["One-way ANOVA + Tukey", "ANOVA → One-Way ANOVA (Tukey, Levene); ANOVA → ANOVA for η²"],
+  welch: ["Welch's t-test and CI for the difference", "T-Tests → Independent Samples T-Test (Welch)"],
+  paired: ["Paired t-test and CI for the mean change", "T-Tests → Paired Samples T-Test"],
+  rm: ["Repeated measures ANOVA (beyond this course)", "ANOVA → Repeated Measures ANOVA"],
+  reg: ["Simple linear regression: slope, CI, R²", "Regression → Linear Regression"],
+  mreg: ["Multiple regression: each slope holds the others fixed", "Regression → Linear Regression (several covariates/factors)"],
+  onet: ["CI for the mean, one-sample t-test against the target", "T-Tests → One Sample T-Test"],
+  chi: ["χ² test on the contingency table, % by group", "Frequencies → Independent Samples (χ² test of association)"],
+  prop: ["CI for a proportion, test against the target", "Frequencies → 2 Outcomes (Binomial test)"],
+  mcn: ["McNemar test (same customers, yes/no twice)", "Frequencies → Paired Samples (McNemar test)"],
+  logit: ["Logistic regression (beyond this course: compare rates by groups)", "Regression → 2 Outcomes (Binomial)"],
+};
+S.bind("method-form", () => {
+  const y = S.$("m-y").value, x = S.$("m-x").value, d = S.$("m-d").value;
+  let k;
+  if (y === "num") k = x === "none" ? "onet" : x === "g2" ? (d === "paired" ? "paired" : "welch") : x === "g3" ? (d === "paired" ? "rm" : "anova") : x === "num" ? "reg" : "mreg";
+  else k = x === "none" ? "prop" : x === "g2" || x === "g3" ? (d === "paired" ? "mcn" : "chi") : "logit";
+  const [name, menu] = MENU[k];
+  S.$("method-out").textContent = "Method: " + name + ".";
+  const extra = { anova: "Means by group; which pairs differ; η²", welch: "Difference in means with 95% CI; is it big enough?", paired: "Mean change with 95% CI", rm: "Mean at each time", reg: "Slope per unit with 95% CI; R²; residual plots; no extrapolation", mreg: "Each slope with CI; adjusted R²; check confounders", onet: "Mean with 95% CI against the target", chi: "Rates by group (row %); which groups stand out", prop: "Share with 95% CI against the target", mcn: "Share before and after", logit: "Rates by groups first" }[k];
+  S.$("method-report").textContent = "Report: " + extra + ".";
+  S.$("method-menu").textContent = "In jamovi: " + menu + ".";
+});
+
+S.bind("anova-form", () => {
+  const ids = [1, 2, 3].flatMap(i => ["a-n" + i, "a-m" + i, "a-s" + i]);
+  if (!S.valid(ids)) { S.$("anova-out").textContent = "Enter n of at least 2 and non-negative SDs."; return; }
+  const g = [1, 2, 3].map(i => ({ name: S.$("a-g" + i).value || "Group " + i, n: S.num("a-n" + i), m: S.num("a-m" + i), s: S.num("a-s" + i) }));
+  const N = S.sum(g.map(v => v.n)), k = g.length, gm = S.sum(g.map(v => v.n * v.m)) / N;
+  const ssb = S.sum(g.map(v => v.n * (v.m - gm) ** 2)), ssw = S.sum(g.map(v => (v.n - 1) * v.s ** 2)), dfb = k - 1, dfw = N - k;
+  const msw = ssw / dfw, F = (ssb / dfb) / msw, p = S.fPval(F, dfb, dfw), eta = ssb / (ssb + ssw);
+  if (!(msw > 0)) { S.$("anova-out").textContent = "At least one SD must be above 0."; return; }
+  const qc = S.qtukey(0.95, k, dfw), rows = [], pairs = [[0, 1], [0, 2], [1, 2]];
+  const res = pairs.map(([i, j]) => { const d = g[j].m - g[i].m, se = Math.sqrt(msw / 2 * (1 / g[i].n + 1 / g[j].n)), pt = 1 - S.ptukey(Math.abs(d) / se, k, dfw), h = qc * se; return { lab: `${g[j].name} − ${g[i].name}`, d, lo: d - h, hi: d + h, p: pt }; });
+  S.rows("anova-table", res.map(r => [r.lab, S.fmt(r.d), `[${S.fmt(r.lo)}, ${S.fmt(r.hi)}]`, S.pval(r.p)]));
+  const sig = res.filter(r => r.p < 0.05).map(r => r.lab);
+  const size = eta < 0.01 ? "negligible" : eta < 0.06 ? "small" : eta < 0.14 ? "medium" : "large";
+  S.$("anova-out").textContent = `F(${dfb}, ${dfw}) = ${F.toFixed(2)}, ${S.pTxt(p)}, η² = ${eta.toFixed(3)}: the group explains ${S.pct(eta)} of the variation (${size} effect). ` + (p < 0.05 ? (sig.length ? `Pairs that differ (Tukey): ${sig.join("; ")}.` : "No single pair differs clearly in Tukey's test.") : "No clear evidence that the group means differ.");
+  const cis = g.map(v => { const h = S.tInv(0.975, v.n - 1) * v.s / Math.sqrt(v.n); return [v.m - h, v.m + h]; });
+  const lo = Math.min(...cis.map(c => c[0])), hi = Math.max(...cis.map(c => c[1])), pad = (hi - lo) * 0.15 || 1;
+  const svg = S.svg(S.$("anova-plot"), 640, 200, "Group means with 95% confidence intervals");
+  const f = S.frame(svg, { xmin: lo - pad, xmax: hi + pad, ymin: 0, ymax: k + 1, xlabel: "Mean with 95% CI" });
+  g.forEach((v, i) => { const y = f.Y(k - i); S.add(svg, "line", { x1: f.X(cis[i][0]), x2: f.X(cis[i][1]), y1: y, y2: y, class: "ci" }); S.add(svg, "circle", { cx: f.X(v.m), cy: y, r: 5, class: "pt" }); S.add(svg, "text", { x: f.X(cis[i][1]) + 6, y: y + 4, class: "tick" }, v.name); });
+});
+
+S.bind("sent-form", () => {
+  if (!S.valid(["t-est", "t-lo", "t-hi", "t-min"]) || S.num("t-lo") > S.num("t-hi")) { S.$("sent-out").textContent = "Enter a CI with low ≤ high."; return; }
+  const what = S.$("t-what").value || "the difference", u = S.$("t-unit").value, e = S.num("t-est"), lo = S.num("t-lo"), hi = S.num("t-hi"), m = S.num("t-min"), rand = S.$("t-design").value === "rand";
+  const f2 = v => S.fmt(v, Math.abs(v) < 10 ? 2 : 0) + (u ? " " + u : "");
+  let s = `${what}: the best estimate is ${f2(e)}, and the data are consistent with anything from ${f2(lo)} to ${f2(hi)}. `;
+  if (lo > 0 || hi < 0) s += Math.min(Math.abs(lo), Math.abs(hi)) >= m ? `The difference is clear and larger than ${f2(m)}, the smallest that matters. ` : `The difference is clear, but it may be smaller than ${f2(m)}, the smallest that matters. `;
+  else s += hi < m && lo > -m ? `Any real difference is smaller than ${f2(m)}: too small to matter. ` : `There is no clear evidence of a difference, but a difference that matters is still possible: we need more data. `;
+  s += rand ? "Because the groups were randomised, the difference can be read as an effect." : "The groups were not randomised, so this is an association: other differences between the groups may explain part of it.";
+  S.$("sent-out").textContent = s;
+});
+</script>
+</body>
+</html>
