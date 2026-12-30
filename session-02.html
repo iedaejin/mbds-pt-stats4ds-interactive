@@ -80,11 +80,13 @@ S.bind("dev-form", () => {
   if (m === 0 || d === 0 || b === 0) { S.$("dev-out").textContent = "Each device needs visits, and there must be at least one purchase."; return; }
   const pB = b / n, pBM = mb / m, pBD = db / d, pM = m / n, pMB = mb / b, expM = m * pB;
   const indep = Math.abs(mb - expM) < 1; // with whole counts, exact equality is rarely possible
-  S.$("dev-out").textContent = `P(Buy | Mobile) = ${S.pct(pBM, 2)} and P(Buy) = ${S.pct(pB, 2)}: ` + (indep ? `about equal (${S.int(mb)} mobile purchases vs ${S.fmt(expM, 1)} expected under independence), so device and purchase are (about) independent.` : `different, so device and purchase are associated. Under independence we would expect ${S.fmt(expM, 1)} mobile purchases; there are ${S.int(mb)}.`);
+  // Show enough decimals that two different probabilities never look equal (large tables).
+  let k = 2; if (!indep) while (k < 6 && S.pct(pBM, k) === S.pct(pB, k)) k++;
+  S.$("dev-out").textContent = `P(Buy | Mobile) = ${S.pct(pBM, k)} and P(Buy) = ${S.pct(pB, k)}: ` + (indep ? `about equal (${S.int(mb)} mobile purchases vs ${S.fmt(expM, 1)} expected under independence), so device and purchase are (about) independent.` : `different (by ${Math.abs(100 * (pBM - pB)).toFixed(k)} points), so device and purchase are associated. Under independence we would expect ${S.fmt(expM, 1)} mobile purchases; there are ${S.int(mb)}.`);
   S.rows("dev-table", [
-    ["P(Buy)", "all visits", `${S.int(b)} / ${S.int(n)} = ${S.pct(pB, 2)}`],
-    ["P(Buy | Mobile)", "mobile visits", `${S.int(mb)} / ${S.int(m)} = ${S.pct(pBM, 2)}`],
-    ["P(Buy | Desktop)", "desktop visits", `${S.int(db)} / ${S.int(d)} = ${S.pct(pBD, 2)}`],
+    ["P(Buy)", "all visits", `${S.int(b)} / ${S.int(n)} = ${S.pct(pB, k)}`],
+    ["P(Buy | Mobile)", "mobile visits", `${S.int(mb)} / ${S.int(m)} = ${S.pct(pBM, k)}`],
+    ["P(Buy | Desktop)", "desktop visits", `${S.int(db)} / ${S.int(d)} = ${S.pct(pBD, k)}`],
     ["P(Mobile | Buy)", "purchases", `${S.int(mb)} / ${S.int(b)} = ${S.pct(pMB, 1)}`],
     ["P(Mobile and Buy)", "all visits", `${S.int(mb)} / ${S.int(n)} = ${S.pct(mb / n, 2)}`],
     ["P(Mobile or Buy)", "all visits", `${S.pct(pM, 1)} + ${S.pct(pB, 2)} − ${S.pct(mb / n, 2)} = ${S.pct(pM + pB - mb / n, 1)}`]]);
