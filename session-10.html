@@ -114,8 +114,9 @@ S.bind("sent-form", () => {
   const what = S.$("t-what").value || "the difference", u = S.$("t-unit").value, e = S.num("t-est"), lo = S.num("t-lo"), hi = S.num("t-hi"), m = S.num("t-min"), rand = S.$("t-design").value === "rand";
   const f2 = v => S.fmt(v, Math.abs(v) < 10 ? 2 : 0) + (u ? " " + u : "");
   let s = `${what}: the best estimate is ${f2(e)}, and the data are consistent with anything from ${f2(lo)} to ${f2(hi)}. `;
-  if (lo > 0 || hi < 0) s += Math.min(Math.abs(lo), Math.abs(hi)) >= m ? `The difference is clear and larger than ${f2(m)}, the smallest that matters. ` : `The difference is clear, but it may be smaller than ${f2(m)}, the smallest that matters. `;
-  else s += hi < m && lo > -m ? `Any real difference is smaller than ${f2(m)}: too small to matter. ` : `There is no clear evidence of a difference, but a difference that matters is still possible: we need more data. `;
+  const inBand = hi < m && lo > -m;  // first: is the whole CI inside the band of differences too small to matter?
+  if (lo > 0 || hi < 0) s += inBand ? `The difference is clear, but the whole CI is within ±${f2(m)}, the smallest difference that matters: too small to matter. ` : Math.min(Math.abs(lo), Math.abs(hi)) >= m ? `The difference is clear and larger than ${f2(m)}, the smallest that matters. ` : `The difference is clear, but it may be smaller than ${f2(m)}, the smallest that matters. `;
+  else s += inBand ? `Any real difference is smaller than ${f2(m)}: too small to matter. ` : `There is no clear evidence of a difference, but a difference that matters is still possible: we need more data. `;
   s += rand ? "Because the groups were randomised, the difference can be read as an effect." : "The groups were not randomised, so this is an association: other differences between the groups may explain part of it.";
   S.$("sent-out").textContent = s;
 });

@@ -45,7 +45,7 @@
 <output id="inc-out" aria-live="polite"></output>
 <table><thead><tr><th scope="col">Result</th><th scope="col" class="value">Value</th></tr></thead><tbody id="inc-table"></tbody></table>
 <div id="inc-plot"></div>
-<p class="source">Four readings of a CI for the lift: clearly above the lift that matters (launch), clearly positive but maybe too small, inside a "no meaningful effect" band (stop), or wide enough to include both zero and a useful lift (inconclusive: the test was too small). Power and sample size are for a true lift equal to the smallest lift that matters, starting from rate A (normal approximation, as in R's power.prop.test).</p>
+<p class="source">How to read a CI for the lift. First, is the whole CI inside the band of lifts too small to matter? Then the effect does not matter, even when it is significant. If not: the whole CI above the lift that matters (a clear benefit) or below its negative (a clear harm); a CI on one side of zero whose size is uncertain; a CI that rules out a relevant benefit but not a relevant harm (do not launch); or a CI that still includes a relevant benefit (inconclusive: the test was too small). Power and sample size are for a true lift equal to the smallest lift that matters, starting from rate A (normal approximation, as in R's power.prop.test).</p>
 </section>
 
 <footer>Statistics for Data Science · MBDS-PT · <a href="index.html">All sessions</a></footer>
@@ -73,6 +73,24 @@ S.bind("value-form", () => {
   S.add(svg, "text", { x: f.X(cost) + 5, y: f.Y(1.8), class: "tick" }, "cost " + S.int(cost));
 });
 
+// Reading a CI [lo, hi] for the lift against a band (-m, m) of lifts too small to matter.
+// First: is the whole CI inside the band? Then: benefit, harm, or uncertainty (and which side is ruled out).
+const readCI = (lo, hi, m) => {
+  const band = `±${(100 * m).toFixed(2)} points`;
+  if (lo > -m && hi < m) {
+    if (lo > 0) return { key: "band-pos", msg: `Significant, but too small to matter: B is better, yet the whole CI is inside the band of ${band}. Not worth acting on.` };
+    if (hi < 0) return { key: "band-neg", msg: `Significant, but too small to matter: B is slightly worse, yet the whole CI is inside the band of ${band}.` };
+    return { key: "band", msg: `No meaningful effect: the whole CI is inside the band of ${band}. A real result, not just “not significant”.` };
+  }
+  if (lo >= m) return { key: "benefit", msg: "Clear benefit that matters: the whole CI is above the lift that matters. Launch, and keep measuring." };
+  if (hi <= -m) return { key: "harm", msg: "Clear harm that matters: the whole CI is below the negative of the lift that matters. Do not launch." };
+  if (lo > 0) return { key: "pos-uncertain", msg: "Clearly positive, but the size is uncertain: the CI includes lifts too small to matter and lifts that matter." };
+  if (hi < 0) return { key: "neg-uncertain", msg: "Clearly negative: B is worse; the harm may or may not be large enough to matter. Do not launch." };
+  if (hi < m) return { key: "no-benefit", msg: "No benefit that matters, but a harm that matters is not ruled out: the CI excludes benefits that matter but includes harms that matter. Do not launch: there is little to gain." };
+  if (lo > -m) return { key: "no-harm", msg: "Inconclusive, but no harm that matters: the CI rules out a relevant harm and still includes a benefit that matters.", small: true };
+  return { key: "inconclusive", msg: "Inconclusive: the CI includes zero, a benefit that matters and a harm that matters.", small: true };
+};
+
 S.bind("inc-form", () => {
   const ids = ["i-n", "i-xa", "i-xb", "i-mde"];
   if (!S.valid(ids) || S.num("i-xa") > S.num("i-n") || S.num("i-xb") > S.num("i-n")) { S.$("inc-out").textContent = "Orders must be between 0 and the number of visitors."; return; }
@@ -80,13 +98,8 @@ S.bind("inc-form", () => {
   const pa = r.a, pb = Math.min(0.999, pa + m), sd = Math.sqrt(pa * (1 - pa) + pb * (1 - pb));
   const power = S.normCdf(m / (sd / Math.sqrt(n)) - 1.959964), need = Math.ceil(7.849 * sd * sd / (m * m) / 100) * 100;
   S.rows("inc-table", [["Rates A / B", `${S.pct(r.a, 2)} / ${S.pct(r.b, 2)}`], ["Lift (95% CI)", `${(100 * r.d).toFixed(2)} [${(100 * r.lo).toFixed(2)}, ${(100 * r.hi).toFixed(2)}] points`], ["z and p-value", `${t.z.toFixed(2)}, ${S.pTxt(t.p)}`], [`Power to detect +${(100 * m).toFixed(2)} points`, S.pct(power, 0)], ["Visitors per group for 80% power", S.int(need)]]);
-  let msg;
-  if (r.lo >= m) msg = "Clear and large enough: the whole CI is above the lift that matters.";
-  else if (r.lo > 0) msg = "Clearly positive, but the CI includes lifts too small to matter.";
-  else if (r.hi < m && r.lo > -m) msg = "No meaningful effect: the whole CI is inside the band of lifts that do not matter. A real result, not just “not significant”.";
-  else if (r.hi < 0) msg = "Clearly negative: B is worse.";
-  else msg = `Inconclusive: the CI includes zero and also lifts that would matter. The test was too small (power ${S.pct(power, 0)}); about ${S.int(need)} visitors per group would be needed.`;
-  S.$("inc-out").textContent = msg;
+  const c = readCI(r.lo, r.hi, m);
+  S.$("inc-out").textContent = c.msg + (c.small ? ` The test was too small (power ${S.pct(power, 0)}); about ${S.int(need)} visitors per group would be needed.` : "");
   const lo = Math.min(r.lo, -m) - 0.002, hi = Math.max(r.hi, m) + 0.002;
   const svg = S.svg(S.$("inc-plot"), 640, 170, "Confidence interval for the lift and the band of lifts that do not matter");
   const f = S.frame(svg, { xmin: 100 * lo, xmax: 100 * hi, ymin: 0, ymax: 2, xlabel: "Lift in conversion (percentage points)" });
